@@ -8,7 +8,7 @@ import { Button, Field, T } from '@/components/ui';
 import { API_URL } from '@/lib/api';
 import { useClassidy } from '@/lib/classidy';
 import { useLayout } from '@/lib/hooks';
-import { colors, CONTACT_EMAIL, PRIVACY_URL } from '@/lib/theme';
+import { colors, CONTACT_EMAIL, PRIVACY_URL, TERMS_URL } from '@/lib/theme';
 
 export default function Settings() {
   const { displayName, setName, joined } = useClassidy();
@@ -52,11 +52,12 @@ export default function Settings() {
         <Button title="Notification settings" variant="outline" onPress={() => Linking.openSettings()} />
       </View>
       <View style={{ backgroundColor: colors.white, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 10 }}>
-        <T w="bold" style={{ fontSize: 15 }}>Privacy &amp; support</T>
+        <T w="bold" style={{ fontSize: 15 }}>Privacy, terms &amp; support</T>
         <T style={{ color: colors.text2, lineHeight: 20 }}>
           No account needed. Anyone with a project&apos;s code can see that project&apos;s members and activities.
         </T>
         <Button title="Privacy policy" variant="outline" icon="shield" onPress={() => void WebBrowser.openBrowserAsync(PRIVACY_URL)} />
+        <Button title="Terms of service" variant="outline" icon="file-text" onPress={() => void WebBrowser.openBrowserAsync(TERMS_URL)} />
         <Button title="Contact us" variant="outline" icon="mail" onPress={() => void Linking.openURL(`mailto:${CONTACT_EMAIL}?subject=Classidy`)} />
         <T style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>{CONTACT_EMAIL}</T>
       </View>

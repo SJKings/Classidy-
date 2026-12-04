@@ -32,6 +32,7 @@ export function SiteFooter() {
         <span>© {new Date().getFullYear()} Classidy</span>
         <div className="spacer" />
         <Link href="/privacy">Privacy</Link>
+        <Link href="/terms">Terms</Link>
         <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
       </div>
     </footer>

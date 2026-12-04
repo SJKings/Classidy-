@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { CONTACT_EMAIL } from "@/lib/site";
 
@@ -134,6 +135,7 @@ export default function PrivacyPage() {
 
         <h2>Contact us</h2>
         <p>Questions, requests or concerns about privacy: {mail}.</p>
+        <p>See also our <Link href="/terms">Terms of Service</Link>.</p>
       </main>
       <SiteFooter />
     </>

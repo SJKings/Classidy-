@@ -47,3 +47,4 @@ export const REMINDERS: { label: string; minutes: number | null }[] = [
 /** Where people reach the Classidy team, and the privacy policy (on the website). */
 export const CONTACT_EMAIL = 'classidysystem@gmail.com';
 export const PRIVACY_URL = 'https://classidy.site/privacy';
+export const TERMS_URL = 'https://classidy.site/terms';
