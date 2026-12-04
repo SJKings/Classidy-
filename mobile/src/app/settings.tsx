@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,7 +8,7 @@ import { Button, Field, T } from '@/components/ui';
 import { API_URL } from '@/lib/api';
 import { useClassidy } from '@/lib/classidy';
 import { useLayout } from '@/lib/hooks';
-import { colors } from '@/lib/theme';
+import { colors, CONTACT_EMAIL, PRIVACY_URL } from '@/lib/theme';
 
 export default function Settings() {
   const { displayName, setName, joined } = useClassidy();
@@ -49,6 +50,15 @@ export default function Settings() {
           Reminders are scheduled on this device from each project&apos;s timeline and refresh whenever you open Classidy.
         </T>
         <Button title="Notification settings" variant="outline" onPress={() => Linking.openSettings()} />
+      </View>
+      <View style={{ backgroundColor: colors.white, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 10 }}>
+        <T w="bold" style={{ fontSize: 15 }}>Privacy &amp; support</T>
+        <T style={{ color: colors.text2, lineHeight: 20 }}>
+          No account needed. Anyone with a project&apos;s code can see that project&apos;s members and activities.
+        </T>
+        <Button title="Privacy policy" variant="outline" icon="shield" onPress={() => void WebBrowser.openBrowserAsync(PRIVACY_URL)} />
+        <Button title="Contact us" variant="outline" icon="mail" onPress={() => void Linking.openURL(`mailto:${CONTACT_EMAIL}?subject=Classidy`)} />
+        <T style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>{CONTACT_EMAIL}</T>
       </View>
       <View style={{ gap: 4, paddingHorizontal: 4 }}>
         <T style={{ fontSize: 12, color: colors.muted }}>Classidy {Constants.expoConfig?.version ?? ''}</T>

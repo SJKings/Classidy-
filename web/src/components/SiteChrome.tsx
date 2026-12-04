@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CONTACT_EMAIL } from "@/lib/site";
 import { LogoMark } from "./Logo";
 
 export const PLAY_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL || "#get";
@@ -30,9 +31,8 @@ export function SiteFooter() {
         <span className="brand" style={{ fontSize: 14 }}><LogoMark size={24} />Classidy</span>
         <span>© {new Date().getFullYear()} Classidy</span>
         <div className="spacer" />
-        <a href="#">Privacy</a>
-        <a href="#">Terms</a>
-        <a href={`mailto:${process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@example.com"}`}>Support</a>
+        <Link href="/privacy">Privacy</Link>
+        <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
       </div>
     </footer>
   );

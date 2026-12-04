@@ -116,13 +116,7 @@ class PostgresStore implements Store {
   async createProject(project: Project) {
     await this.init();
     const expires = new Date(expiryFor(project) * 1000).toISOString();
-    // Clear an expired project holding this code (and its rows) first.
-    const gone = await this.sql`DELETE FROM cls_projects
-      WHERE code = ${project.code} AND expires_at < now() RETURNING code`;
-    if (gone.length) {
-      await this.sql`DELETE FROM cls_members WHERE code = ${project.code}`;
-      await this.sql`DELETE FROM cls_activities WHERE code = ${project.code}`;
-    }
+    await this.purgeExpired();
     const rows = await this.sql`INSERT INTO cls_projects (code, data, expires_at)
       VALUES (${project.code}, ${JSON.stringify(project)}::jsonb, ${expires})
       ON CONFLICT (code) DO NOTHING RETURNING code`;
@@ -175,6 +169,19 @@ class PostgresStore implements Store {
   }
   private async bump(code: string) {
     await this.sql`UPDATE cls_projects SET rev = rev + 1 WHERE code = ${code}`;
+  }
+
+  /**
+   * Delete projects 30 days after their last day (their expires_at), with
+   * their members and activities. Runs whenever a project is created, so the
+   * database never keeps old projects for long.
+   */
+  private async purgeExpired() {
+    const gone = await this.sql`DELETE FROM cls_projects WHERE expires_at < now() RETURNING code`;
+    if (!gone.length) return;
+    const codes = gone.map((r) => r.code as string);
+    await this.sql`DELETE FROM cls_members WHERE code = ANY(${codes})`;
+    await this.sql`DELETE FROM cls_activities WHERE code = ANY(${codes})`;
   }
 }
 
