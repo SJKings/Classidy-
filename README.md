@@ -68,7 +68,7 @@ npm run dev   # http://localhost:3000, in-memory data
 ```bash
 cd mobile
 npm install
-# Uses https://classidy.vercel.app by default. To use a local API, set EXPO_PUBLIC_API_URL in .env
+# Uses https://classidy.site by default. To use a local API, set EXPO_PUBLIC_API_URL in .env
 npx expo start
 ```
 
