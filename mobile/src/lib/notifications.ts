@@ -1,0 +1,140 @@
+import Constants from 'expo-constants';
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+import { hhmm } from './time';
+import type { JoinedProject, ProjectBundle } from './types';
+
+/**
+ * Reminders are scheduled as local notifications on each device, so they fire
+ * on time even with no network. Every sync cancels Classidy's pending
+ * reminders and schedules the next ones again from the latest timelines.
+ */
+
+const CHANNEL = 'reminders';
+const CATEGORY = 'reminder';
+const KIND = 'classidy-reminder';
+// iOS keeps at most 64 pending local notifications per app.
+const MAX_SCHEDULED = 60;
+
+if (Platform.OS !== 'web') Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+let setupDone = false;
+export async function setupNotifications(): Promise<void> {
+  if (setupDone || Platform.OS === 'web') return;
+  setupDone = true;
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync(CHANNEL, {
+      name: 'Activity reminders',
+      // eslint-disable-next-line import/namespace -- re-exported enum the import plugin can't see
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#2563EB',
+    });
+  }
+  await Notifications.setNotificationCategoryAsync(CATEGORY, [
+    { identifier: 'snooze', buttonTitle: 'Snooze 5 min', options: { opensAppToForeground: false } },
+    { identifier: 'open', buttonTitle: 'Open', options: { opensAppToForeground: true } },
+  ]);
+}
+
+export async function ensurePermission(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  const current = await Notifications.getPermissionsAsync();
+  if (current.granted) return true;
+  if (!current.canAskAgain) return false;
+  const asked = await Notifications.requestPermissionsAsync();
+  return asked.granted;
+}
+
+/**
+ * Expo push token, used so the server can tell this device when someone adds
+ * an activity. Needs an EAS project id (set by `eas init`); returns null
+ * without one, on simulators, or if permission is refused.
+ */
+export async function getPushToken(): Promise<string | null> {
+  try {
+    if (Platform.OS === 'web' || !Device.isDevice) return null;
+    const projectId =
+      (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
+      Constants.easConfig?.projectId;
+    if (!projectId) return null;
+    if (!(await ensurePermission())) return null;
+    const token = await Notifications.getExpoPushTokenAsync({ projectId });
+    return token.data;
+  } catch (err) {
+    console.warn('[classidy] push token unavailable', err);
+    return null;
+  }
+}
+
+function reminderTitle(title: string, minutes: number): string {
+  if (minutes === 0) return `${title} is starting now`;
+  if (minutes === 60) return `${title} starts in 1 hour`;
+  return `${title} starts in ${minutes} min`;
+}
+
+export async function syncReminders(joined: JoinedProject[], bundles: Record<string, ProjectBundle | undefined>) {
+  if (Platform.OS === 'web') return;
+  const permission = await Notifications.getPermissionsAsync();
+  if (!permission.granted) return;
+
+  const now = Date.now();
+  const due: { at: number; content: Notifications.NotificationContentInput }[] = [];
+  for (const j of joined) {
+    const b = bundles[j.code];
+    if (!b) continue;
+    for (const a of b.activities) {
+      if (a.remindMinutes === null) continue;
+      if (!a.notifyAll && a.authorId !== j.memberId) continue;
+      const at = Date.parse(a.startsAt) - a.remindMinutes * 60_000;
+      if (at <= now + 5_000) continue;
+      const added = a.authorId === j.memberId ? 'Added by you' : `Added by ${a.authorName}`;
+      due.push({
+        at,
+        content: {
+          title: reminderTitle(a.title, a.remindMinutes),
+          body: `${b.project.name} · ${added} · ${hhmm(new Date(a.startsAt))} – ${hhmm(new Date(a.endsAt))}`,
+          data: { kind: KIND, code: b.project.code, activityId: a.id },
+          categoryIdentifier: CATEGORY,
+          sound: 'default',
+        },
+      });
+    }
+  }
+  due.sort((x, y) => x.at - y.at);
+
+  const pending = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    pending
+      .filter((n) => (n.content.data as { kind?: string } | null)?.kind === KIND)
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
+  for (const d of due.slice(0, MAX_SCHEDULED)) {
+    await Notifications.scheduleNotificationAsync({
+      content: d.content,
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: d.at, channelId: CHANNEL },
+    });
+  }
+}
+
+/** Re-show a reminder five minutes from now (the notification's "Snooze" button). */
+export async function snooze(content: Notifications.NotificationContent): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: content.title ?? 'Classidy reminder',
+      body: content.body ?? undefined,
+      data: { ...(content.data ?? {}), kind: 'classidy-snooze' },
+      categoryIdentifier: CATEGORY,
+      sound: 'default',
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: Date.now() + 5 * 60_000, channelId: CHANNEL },
+  });
+}
