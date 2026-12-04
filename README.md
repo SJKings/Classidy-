@@ -39,8 +39,10 @@ Members authenticate with `Authorization: Bearer <device key>`.
 1. In Vercel, **Add New → Project** and import this repository.
 2. Set **Root Directory** to `web`. Framework preset: Next.js (detected).
 3. Deploy.
-4. In the project's **Storage** tab, create an **Upstash / Redis** database and connect it to the project. It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`. **Redeploy** afterwards.
-   Without these the API falls back to in-memory storage, which loses data between requests on Vercel.
+4. In the project's **Storage** tab, connect a database, then **redeploy**:
+   - **Neon (Postgres)**: adds `DATABASE_URL` (or `STORAGE_DATABASE_URL` with the default prefix). Classidy creates its tables on first use.
+   - or **Upstash Redis**: adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+   Without a database the API falls back to in-memory storage, which loses data between requests on Vercel.
 5. Optional environment variables: `NEXT_PUBLIC_PLAY_STORE_URL` (landing page buttons), `NEXT_PUBLIC_SUPPORT_EMAIL`, `EXPO_ACCESS_TOKEN` (only if you enable Expo enhanced push security).
 
 Local development:

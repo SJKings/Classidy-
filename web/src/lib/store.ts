@@ -1,13 +1,16 @@
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { Redis } from "@upstash/redis";
 import type { Activity, Project, StoredMember } from "./types";
 
 /**
  * Storage for projects, members and activities.
  *
- * On Vercel, add the Upstash Redis integration (Storage tab → Upstash / Redis).
- * It sets KV_REST_API_URL + KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_*), which
- * we pick up here. Without them (local dev) data lives in memory and is lost on
- * restart.
+ * On Vercel, connect a database in the project's Storage tab:
+ *  - Neon (Postgres): sets DATABASE_URL (or STORAGE_DATABASE_URL / POSTGRES_URL
+ *    when connected with a prefix). Tables are created on first use.
+ *  - Upstash Redis: sets KV_REST_API_URL + KV_REST_API_TOKEN (or
+ *    UPSTASH_REDIS_REST_*).
+ * Without either (local dev) data lives in memory and is lost on restart.
  */
 export interface Store {
   createProject(project: Project): Promise<boolean>; // false if code taken
@@ -74,6 +77,79 @@ class RedisStore implements Store {
   }
 }
 
+class PostgresStore implements Store {
+  private ready: Promise<void> | null = null;
+  constructor(private sql: NeonQueryFunction<false, false>) {}
+
+  /** Create tables once per server instance. */
+  private init() {
+    this.ready ??= (async () => {
+      await this.sql`CREATE TABLE IF NOT EXISTS cls_projects (
+        code text PRIMARY KEY, data jsonb NOT NULL, expires_at timestamptz NOT NULL)`;
+      await this.sql`CREATE TABLE IF NOT EXISTS cls_members (
+        code text NOT NULL, id text NOT NULL, data jsonb NOT NULL, PRIMARY KEY (code, id))`;
+      await this.sql`CREATE TABLE IF NOT EXISTS cls_activities (
+        code text NOT NULL, id text NOT NULL, data jsonb NOT NULL, PRIMARY KEY (code, id))`;
+    })().catch((e) => {
+      this.ready = null;
+      throw e;
+    });
+    return this.ready;
+  }
+
+  async createProject(project: Project) {
+    await this.init();
+    const expires = new Date(expiryFor(project) * 1000).toISOString();
+    // Clear an expired project holding this code (and its rows) first.
+    const gone = await this.sql`DELETE FROM cls_projects
+      WHERE code = ${project.code} AND expires_at < now() RETURNING code`;
+    if (gone.length) {
+      await this.sql`DELETE FROM cls_members WHERE code = ${project.code}`;
+      await this.sql`DELETE FROM cls_activities WHERE code = ${project.code}`;
+    }
+    const rows = await this.sql`INSERT INTO cls_projects (code, data, expires_at)
+      VALUES (${project.code}, ${JSON.stringify(project)}::jsonb, ${expires})
+      ON CONFLICT (code) DO NOTHING RETURNING code`;
+    return rows.length === 1;
+  }
+  async getProject(code: string) {
+    await this.init();
+    const rows = await this.sql`SELECT data FROM cls_projects
+      WHERE code = ${code} AND expires_at >= now()`;
+    return rows.length ? parse<Project>(rows[0].data) : null;
+  }
+  async getMembers(code: string) {
+    await this.init();
+    const rows = await this.sql`SELECT data FROM cls_members WHERE code = ${code}`;
+    return rows.map((r) => parse<StoredMember>(r.data));
+  }
+  async putMember(code: string, member: StoredMember) {
+    await this.init();
+    await this.sql`INSERT INTO cls_members (code, id, data)
+      VALUES (${code}, ${member.id}, ${JSON.stringify(member)}::jsonb)
+      ON CONFLICT (code, id) DO UPDATE SET data = EXCLUDED.data`;
+  }
+  async deleteMember(code: string, id: string) {
+    await this.init();
+    await this.sql`DELETE FROM cls_members WHERE code = ${code} AND id = ${id}`;
+  }
+  async getActivities(code: string) {
+    await this.init();
+    const rows = await this.sql`SELECT data FROM cls_activities WHERE code = ${code}`;
+    return rows.map((r) => parse<Activity>(r.data));
+  }
+  async putActivity(code: string, activity: Activity) {
+    await this.init();
+    await this.sql`INSERT INTO cls_activities (code, id, data)
+      VALUES (${code}, ${activity.id}, ${JSON.stringify(activity)}::jsonb)
+      ON CONFLICT (code, id) DO UPDATE SET data = EXCLUDED.data`;
+  }
+  async deleteActivity(code: string, id: string) {
+    await this.init();
+    await this.sql`DELETE FROM cls_activities WHERE code = ${code} AND id = ${id}`;
+  }
+}
+
 class MemoryStore implements Store {
   private projects = new Map<string, Project>();
   private members = new Map<string, Map<string, StoredMember>>();
@@ -118,12 +194,19 @@ export function getStore(): Store {
   if (globalForStore.__classidyStore) return globalForStore.__classidyStore;
   const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+  const pgUrl =
+    process.env.DATABASE_URL ??
+    process.env.STORAGE_DATABASE_URL ??
+    process.env.POSTGRES_URL ??
+    process.env.STORAGE_POSTGRES_URL;
   let store: Store;
-  if (url && token) {
+  if (pgUrl) {
+    store = new PostgresStore(neon(pgUrl));
+  } else if (url && token) {
     store = new RedisStore(new Redis({ url, token }));
   } else {
     if (process.env.VERCEL_ENV === "production") {
-      console.warn("[classidy] No Redis configured: using in-memory storage. Data will not persist.");
+      console.warn("[classidy] No database configured: using in-memory storage. Data will not persist.");
     }
     store = new MemoryStore();
   }
