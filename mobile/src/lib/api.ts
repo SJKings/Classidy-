@@ -1,6 +1,6 @@
 import type { Activity, Member, Project, ProjectBundle } from './types';
 
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://classidy.vercel.app').replace(/\/$/, '');
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {

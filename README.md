@@ -56,7 +56,7 @@ npm run dev   # http://localhost:3000, in-memory data
 ```bash
 cd mobile
 npm install
-cp .env.example .env   # set EXPO_PUBLIC_API_URL to your Vercel URL
+# Uses https://classidy.vercel.app by default. To use a local API, set EXPO_PUBLIC_API_URL in .env
 npx expo start
 ```
 
