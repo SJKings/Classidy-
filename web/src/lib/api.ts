@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getStore } from "./store";
-import { hashKey, memberHasKey, normaliseCode } from "./codes";
+import { hashKey, normaliseCode } from "./codes";
 import type { Member, ProjectBundle, StoredMember } from "./types";
 
 export class HttpError extends Error {
@@ -61,7 +61,7 @@ export async function requireMember(req: Request, code: string): Promise<StoredM
   if (!key) throw new HttpError(401, "Missing device key");
   const keyHash = hashKey(key);
   const members = await getStore().getMembers(code);
-  const me = members.find((m) => memberHasKey(m, keyHash));
+  const me = members.find((m) => m.keyHash === keyHash);
   if (!me) throw new HttpError(403, "Join this project first");
   return me;
 }
@@ -108,8 +108,6 @@ export const createProjectSchema = z
   );
 
 export const joinSchema = z.object({ displayName: name, deviceKey, pushToken });
-
-export const signInSchema = z.object({ secret: z.string().min(1).max(20), deviceKey, pushToken });
 
 export const activitySchema = z
   .object({

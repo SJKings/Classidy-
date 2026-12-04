@@ -20,7 +20,7 @@ type Tab = 'timeline' | 'members';
 export default function ProjectScreen() {
   const params = useLocalSearchParams<{ code: string; created?: string }>();
   const code = normaliseCode(params.code ?? '');
-  const { ready, bundles, memberIdFor, refresh, refreshing, leaveProject, deleteActivity, missing, newSignInCode } = useClassidy();
+  const { ready, bundles, memberIdFor, refresh, refreshing, leaveProject, deleteActivity, missing } = useClassidy();
   const layout = useLayout();
   const now = useNow();
   const bundle = bundles[code];
@@ -82,32 +82,9 @@ export default function ProjectScreen() {
       message: `Join “${project.name}” on Classidy with code ${displayCode}\n${API_URL}/p/${project.code}`,
     });
 
-  const showSignInCode = () =>
-    Alert.alert(
-      'Use on another device',
-      'Get a personal sign-in code. Type it into "Join with code" on another phone or tablet to open this project as you, with your name and activities.\n\nAnyone with it can act as you in this project, so only share it with people you trust. Getting a new code turns off the old one.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Get code',
-          onPress: () =>
-            void newSignInCode(code)
-              .then((signIn) =>
-                Alert.alert('Your sign-in code', `${signIn}\n\nOn the other device: Join with code, type this code, then Sign in.`, [
-                  { text: 'Copy', onPress: () => void Clipboard.setStringAsync(signIn) },
-                  { text: 'Share', onPress: () => void Share.share({ message: `Sign in to “${project.name}” on Classidy with this code: ${signIn}` }) },
-                  { text: 'Done', style: 'cancel' },
-                ]),
-              )
-              .catch((e: Error) => Alert.alert("Couldn't get a code", e.message)),
-        },
-      ],
-    );
-
   const openMenu = () =>
     Alert.alert(project.name, undefined, [
       { text: 'Share code', onPress: () => void shareCode() },
-      { text: 'Use on another device', onPress: showSignInCode },
       {
         text: 'Leave project',
         style: 'destructive',
