@@ -34,6 +34,12 @@ Shared project timelines with reminders. Someone starts a project and shares its
 
 Members authenticate with `Authorization: Bearer <device key>`.
 
+## Using a project on another device
+
+Each member can get a personal sign-in code from a project's menu ("Use on another device"), such as `BZF-9RY-K7MQ-D8WP`. Typing it into "Join with code" on another device opens the project as that member, with no name to enter. Only a hash of the code is stored; getting a new code turns off the old one, and leaving on one device keeps the member on their other devices.
+
+API: `POST /api/projects/CODE/members/sign-in-code` (as a member) returns `{ signInCode }`; `POST /api/projects/CODE/members/sign-in` with `{ secret, deviceKey }` signs a device in.
+
 ## Live updates
 
 Open project screens (in the app and at `/p/CODE` on the website) stay connected to

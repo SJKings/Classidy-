@@ -22,6 +22,10 @@ type Ctx = {
   setName: (name: string) => Promise<void>;
   createProject: (input: { name: string; startDate: string; endDate: string; displayName: string }) => Promise<string>;
   joinProject: (code: string, displayName: string) => Promise<string>;
+  /** Open a project on this device as an existing member, with their sign-in code. */
+  signInToProject: (code: string, secret: string) => Promise<string>;
+  /** A new sign-in code for me in this project (turns off the previous one). */
+  newSignInCode: (code: string) => Promise<string>;
   leaveProject: (code: string) => Promise<void>;
   addActivity: (code: string, input: NewActivity) => Promise<void>;
   deleteActivity: (code: string, id: string) => Promise<void>;
@@ -239,6 +243,23 @@ export function ClassidyProvider({ children }: { children: ReactNode }) {
         await reschedule();
         return code;
       },
+      signInToProject: async (rawCode, secret) => {
+        const code = normaliseCode(rawCode);
+        await ensurePermission().catch(() => false);
+        if (!pushRef.current) pushRef.current = await getPushToken();
+        const bundle = await api.getProject(code);
+        const res = await api.signIn(code, { secret, deviceKey: keyRef.current, pushToken: pushRef.current });
+        if (!displayName) {
+          await storage.setDisplayName(res.me.name);
+          setDisplayName(res.me.name);
+        }
+        await remember(code, bundle.project.name, res.me.id);
+        putBundle(bundle);
+        await fetchOne(code).catch(() => undefined);
+        await reschedule();
+        return code;
+      },
+      newSignInCode: async (code) => (await api.newSignInCode(code, keyRef.current)).signInCode,
       leaveProject: async (code) => {
         await api.leave(code, keyRef.current).catch(() => undefined);
         await persistJoined(joinedRef.current.filter((p) => p.code !== code));

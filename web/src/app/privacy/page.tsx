@@ -47,6 +47,7 @@ export default function PrivacyPage() {
           <li><strong>Device key.</strong> When you first open Classidy, it creates a random key on your phone. It identifies your device to the project so that only members can add activities and only you (or the project&apos;s starter) can remove yours. Our server stores only a one-way hash of this key, never the key itself, and it is never shown to anyone.</li>
           <li><strong>Push token.</strong> If you allow notifications, your phone gives Classidy a push token so we can tell you when someone adds an activity to a project you&apos;re in. We store it with your membership of each project and never show it to other members.</li>
           <li><strong>Member colour and join time</strong>, used to draw your avatar and order the member list.</li>
+          <li><strong>Sign-in code.</strong> If you ask for a code to use a project on another device, we store only a one-way hash of it, and the hashed keys of the devices you sign in with. Getting a new code turns off the old one; leaving the project on a device removes that device.</li>
         </ul>
         <h3>Technical information</h3>
         <p>

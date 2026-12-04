@@ -17,6 +17,10 @@ export type Member = {
 /** Server-only shape: never send keyHash or pushToken to clients. */
 export type StoredMember = Member & {
   keyHash: string;
+  /** Other devices signed in as this member with its sign-in code. */
+  extraKeyHashes?: string[];
+  /** Hash of the member's current sign-in code secret, if one was made. */
+  signInHash?: string | null;
   pushToken?: string | null;
 };
 
