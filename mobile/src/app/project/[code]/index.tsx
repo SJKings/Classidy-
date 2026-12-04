@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DayStrip } from '@/components/DayStrip';
 import { SideNav } from '@/components/Nav';
@@ -10,6 +10,7 @@ import { Avatar, AvatarStack, Button, Icon, IconButton, Pill, statusFor, T } fro
 import { API_URL, formatCode, normaliseCode } from '@/lib/api';
 import { useClassidy } from '@/lib/classidy';
 import { useLayout, useNow } from '@/lib/hooks';
+import { useLiveProject } from '@/lib/live';
 import { colors } from '@/lib/theme';
 import { dayKey, hhmm, projectDays, relativeStart } from '@/lib/time';
 import type { Activity } from '@/lib/types';
@@ -32,6 +33,15 @@ export default function ProjectScreen() {
   useEffect(() => {
     if (myId) void refresh(code);
   }, [code, myId, refresh]);
+
+  // Live: others' changes show up here within about a second.
+  const refreshThis = useCallback(() => refresh(code), [code, refresh]);
+  useLiveProject(myId ? code : null, refreshThis);
+
+  // Phone list: scroll the red "now" line into view when today opens.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const listTop = useRef(0);
+  const scrolledFor = useRef<string | null>(null);
 
   const days = useMemo(() => (bundle ? projectDays(bundle.project.startDate, bundle.project.endDate) : []), [bundle]);
   const members = useMemo(() => new Map((bundle?.members ?? []).map((m) => [m.id, m])), [bundle]);
@@ -190,8 +200,19 @@ export default function ProjectScreen() {
         <GanttTimeline activities={dayActs} members={members} now={now} day={selected} onActivityLongPress={onActivityLongPress} width={layout.kind === 'tablet-landscape' ? layout.width - 232 : layout.width} />
       </View>
     ) : (
-      <View style={{ padding: 16, paddingBottom: 110 }}>
-        <ListTimeline activities={dayActs} members={members} now={now} day={selected} onActivityLongPress={onActivityLongPress} />
+      <View style={{ padding: 16, paddingBottom: 110 }} onLayout={(e) => (listTop.current = e.nativeEvent.layout.y)}>
+        <ListTimeline
+          activities={dayActs}
+          members={members}
+          now={now}
+          day={selected}
+          onActivityLongPress={onActivityLongPress}
+          onNowY={(y) => {
+            if (scrolledFor.current === selected) return; // only once per day opened
+            scrolledFor.current = selected;
+            setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, listTop.current + 16 + y - 140), animated: true }), 200);
+          }}
+        />
       </View>
     );
 
@@ -204,6 +225,7 @@ export default function ProjectScreen() {
       {header}
       {tab === 'timeline' && <DayStrip days={days} selected={selected} onSelect={setPicked} wide={wide} />}
       <ScrollView
+        ref={scroller}
         style={{ flex: 1 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh(code)} tintColor={colors.blue} />}
       >

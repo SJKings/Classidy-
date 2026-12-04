@@ -1,7 +1,8 @@
-import { Fragment } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Fragment, useEffect, useRef } from 'react';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { useNow } from '@/lib/hooks';
 import { colors } from '@/lib/theme';
-import { dayKey, hhmm } from '@/lib/time';
+import { dayKey, hhmm, hhmmss } from '@/lib/time';
 import type { Activity, Member } from '@/lib/types';
 import { ActivityCard } from './ActivityCard';
 import { T } from './ui';
@@ -12,12 +13,20 @@ type Props = {
   now: Date;
   day: string; // selected day key
   onActivityLongPress?: (a: Activity) => void;
+  /** Called with the red line's y position (list) once it is laid out, to scroll it into view. */
+  onNowY?: (y: number) => void;
 };
 
-function NowLine({ now, labelWidth }: { now: Date; labelWidth: number }) {
+/** The red line in the list. Its clock ticks every second on its own, so the list itself doesn't re-render. */
+function NowLine({ labelWidth, onY }: { labelWidth: number; onY?: (y: number) => void }) {
+  const now = useNow(1000);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 2 }} accessibilityLabel={`Now, ${hhmm(now)}`}>
-      <T w="extrabold" style={{ width: labelWidth, fontSize: 11, color: colors.red, textAlign: 'right' }}>{hhmm(now)}</T>
+    <View
+      onLayout={onY && ((e) => onY(e.nativeEvent.layout.y))}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 2 }}
+      accessibilityLabel={`Now, ${hhmm(now)}`}
+    >
+      <T w="extrabold" style={{ width: labelWidth, fontSize: 11, color: colors.red, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{hhmmss(now)}</T>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.red }} />
       <View style={{ flex: 1, height: 2, backgroundColor: colors.red }} />
     </View>
@@ -25,7 +34,7 @@ function NowLine({ now, labelWidth }: { now: Date; labelWidth: number }) {
 }
 
 /** Phone: one row per activity, time on the left, with a red line at the current time. */
-export function ListTimeline({ activities, members, now, day, onActivityLongPress }: Props) {
+export function ListTimeline({ activities, members, now, day, onActivityLongPress, onNowY }: Props) {
   const isToday = dayKey(now) === day;
   let nowIndex = isToday ? activities.findIndex((a) => Date.parse(a.startsAt) > now.getTime()) : -1;
   if (isToday && nowIndex === -1 && activities.length) nowIndex = activities.length; // after the last one
@@ -33,21 +42,40 @@ export function ListTimeline({ activities, members, now, day, onActivityLongPres
     <View style={{ gap: 10 }}>
       {activities.map((a, i) => (
         <Fragment key={a.id}>
-          {i === nowIndex && <NowLine now={now} labelWidth={44} />}
+          {i === nowIndex && <NowLine labelWidth={56} onY={onNowY} />}
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <T w="bold" style={{ width: 44, paddingTop: 12, fontSize: 12, color: colors.muted, textAlign: 'right' }}>
+            <T w="bold" style={{ width: 56, paddingTop: 12, fontSize: 12, color: colors.muted, textAlign: 'right' }}>
               {hhmm(new Date(a.startsAt))}
             </T>
             <ActivityCard activity={a} member={members.get(a.authorId)} onLongPress={onActivityLongPress && (() => onActivityLongPress(a))} />
           </View>
         </Fragment>
       ))}
-      {nowIndex === activities.length && activities.length > 0 && <NowLine now={now} labelWidth={44} />}
+      {nowIndex === activities.length && activities.length > 0 && <NowLine labelWidth={56} onY={onNowY} />}
     </View>
   );
 }
 
-const hourOf = (d: Date) => d.getHours() + d.getMinutes() / 60;
+const hourOf = (d: Date) => d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+
+/** The red line on the hour grid. Ticks every second and slides across as time passes. */
+function GanttNow({ startH, endH, col }: { startH: number; endH: number; col: number }) {
+  const now = useNow(1000);
+  const h = hourOf(now);
+  if (h < startH || h > endH) return null;
+  const x = (h - startH) * col;
+  return (
+    <>
+      <View style={{ position: 'absolute', top: 40, bottom: 0, left: x, width: 2, backgroundColor: colors.red, zIndex: 1 }} />
+      <View
+        accessibilityLabel={`Now, ${hhmm(now)}`}
+        style={{ position: 'absolute', top: 9, left: x - 31, width: 64, alignItems: 'center', backgroundColor: colors.red, borderRadius: 6, paddingVertical: 3, zIndex: 1 }}
+      >
+        <T w="extrabold" style={{ color: colors.white, fontSize: 11, fontVariant: ['tabular-nums'] }}>{hhmmss(now)}</T>
+      </View>
+    </>
+  );
+}
 
 /** Tablet: hours across the top, activities as bars, packed into as few rows as fit. */
 export function GanttTimeline({ activities, members, now, day, onActivityLongPress, minCol = 75, width }: Props & { minCol?: number; width: number }) {
@@ -71,10 +99,21 @@ export function GanttTimeline({ activities, members, now, day, onActivityLongPre
   const top = 52;
   const height = top + Math.max(rows.length, 3) * rowH;
   const isToday = dayKey(now) === day;
-  const nowH = hourOf(now);
+
+  // Bring the red line into view when the day opens (about a third in from the left).
+  // Only on open or day change, so it never fights someone scrolling by hand.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const contentW = hours * col + 48;
+  useEffect(() => {
+    if (!isToday || contentW <= width) return;
+    const x = (hourOf(new Date()) - startH) * col + 24 - width / 3;
+    const id = setTimeout(() => scroller.current?.scrollTo({ x: Math.max(0, Math.min(x, contentW - width)), animated: true }), 250);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day, isToday, width]);
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24 }}>
+    <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24 }}>
       <View style={{ width: hours * col, height }}>
         <View style={{ height: 40, flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.line }}>
           {Array.from({ length: hours }, (_, k) => (
@@ -86,14 +125,7 @@ export function GanttTimeline({ activities, members, now, day, onActivityLongPre
         {Array.from({ length: hours }, (_, k) => (
           <View key={k} style={{ position: 'absolute', top: 40, bottom: 0, left: k * col, borderLeftWidth: 1, borderStyle: 'dashed', borderColor: '#E2E8F0' }} />
         ))}
-        {isToday && nowH >= startH && nowH <= endH && (
-          <>
-            <View style={{ position: 'absolute', top: 40, bottom: 0, left: (nowH - startH) * col, width: 2, backgroundColor: colors.red }} />
-            <View style={{ position: 'absolute', top: 9, left: (nowH - startH) * col - 22, backgroundColor: colors.red, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3 }}>
-              <T w="extrabold" style={{ color: colors.white, fontSize: 11 }}>{hhmm(now)}</T>
-            </View>
-          </>
-        )}
+        {isToday && <GanttNow startH={startH} endH={endH} col={col} />}
         {activities.map((a, i) => (
           <View
             key={a.id}

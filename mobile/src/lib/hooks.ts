@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
-/** Current time, refreshed every 30 seconds. */
-export function useNow(): Date {
+/**
+ * Current time. Screens refresh every 15 seconds by default; the red "now"
+ * line passes 1000 to tick every second. Ticks line up with the wall clock.
+ */
+export function useNow(everyMs = 15_000): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(id);
-  }, []);
+    let id: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      setNow(new Date());
+      id = setTimeout(tick, everyMs - (Date.now() % everyMs) + 5);
+    };
+    id = setTimeout(tick, everyMs - (Date.now() % everyMs) + 5);
+    return () => clearTimeout(id);
+  }, [everyMs]);
   return now;
 }
 

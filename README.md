@@ -34,6 +34,16 @@ Shared project timelines with reminders. Someone starts a project and shares its
 
 Members authenticate with `Authorization: Bearer <device key>`.
 
+## Live updates
+
+Open project screens (in the app and at `/p/CODE` on the website) stay connected to
+`GET /api/projects/CODE/events`, a Server-Sent Events stream. The server checks the
+project's revision every second and sends `change` the moment anyone joins, leaves,
+adds or removes an activity; clients then fetch the project again. Streams last about
+4½ minutes, then reconnect (and catch up) on their own.
+
+The red "now" line ticks every second, and today's timeline scrolls to it when opened.
+
 ## Deploy the website + API on Vercel
 
 1. In Vercel, **Add New → Project** and import this repository.

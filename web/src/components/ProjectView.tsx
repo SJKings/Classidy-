@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, Check, Clock, Copy } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Activity, Member, ProjectBundle } from "@/lib/types";
 
 const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: "short" });
@@ -65,14 +65,51 @@ function Card({ a, member }: { a: Activity; member?: Member }) {
 }
 
 function subscribeClock(cb: () => void) {
-  const id = setInterval(cb, 30_000);
+  const id = setInterval(cb, 1000);
   return () => clearInterval(id);
 }
 
-export function ProjectView({ bundle, displayCode }: { bundle: ProjectBundle; displayCode: string }) {
+const TIME_S = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+
+/** Keeps `bundle` current: listens to the project's event stream and refetches on every change. */
+function useLiveBundle(initial: ProjectBundle): ProjectBundle {
+  const [bundle, setBundle] = useState(initial);
+  const code = initial.project.code;
+  useEffect(() => {
+    let inFlight = false;
+    let again = false;
+    const pull = async () => {
+      if (inFlight) { again = true; return; }
+      inFlight = true;
+      try {
+        do {
+          again = false;
+          const r = await fetch(`/api/projects/${code}`, { cache: "no-store" });
+          if (r.ok) setBundle(await r.json());
+        } while (again);
+      } catch {
+        /* next change or reconnect tries again */
+      } finally {
+        inFlight = false;
+      }
+    };
+    let connectedBefore = false;
+    const es = new EventSource(`/api/projects/${code}/events`);
+    es.addEventListener("ready", () => {
+      if (connectedBefore) void pull(); // catch up after a reconnect
+      connectedBefore = true;
+    });
+    es.addEventListener("change", () => void pull());
+    return () => es.close();
+  }, [code]);
+  return bundle;
+}
+
+export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: ProjectBundle; displayCode: string }) {
+  const bundle = useLiveBundle(initialBundle);
   const { project, members, activities } = bundle;
-  // The viewer's clock: null while server-rendering, then ticks every 30s.
-  const nowMs = useSyncExternalStore(subscribeClock, () => Math.floor(Date.now() / 30_000) * 30_000, () => null);
+  // The viewer's clock: null while server-rendering, then ticks every second.
+  const nowMs = useSyncExternalStore(subscribeClock, () => Math.floor(Date.now() / 1000) * 1000, () => null);
   const now = nowMs === null ? null : new Date(nowMs);
   const [copied, setCopied] = useState(false);
   const days = useMemo(() => projectDays(project.startDate, project.endDate), [project.startDate, project.endDate]);
@@ -96,6 +133,20 @@ export function ProjectView({ bundle, displayCode }: { bundle: ProjectBundle; di
     if (row) row.push(a); else rows.push([a]);
   }
   const nowIndex = isToday ? dayActs.findIndex((a) => Date.parse(a.startsAt) > now!.getTime()) : -1;
+  const nowH = now ? now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600 : 0;
+
+  // Scroll the red line into view when today's timeline opens (once per day picked).
+  const ganttRef = useRef<HTMLDivElement>(null);
+  const listNowRef = useRef<HTMLDivElement>(null);
+  const scrolledFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isToday || scrolledFor.current === selected) return;
+    scrolledFor.current = selected;
+    const g = ganttRef.current;
+    if (g && g.offsetParent !== null) g.scrollTo({ left: Math.max(0, (nowH - startH) * col - g.clientWidth / 3), behavior: "smooth" });
+    const l = listNowRef.current;
+    if (l && l.offsetParent !== null) l.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [isToday, selected, nowH, startH]);
 
   return (
     <>
@@ -142,22 +193,28 @@ export function ProjectView({ bundle, displayCode }: { bundle: ProjectBundle; di
             <div className="list only-narrow">
               {dayActs.map((a, i) => (
                 <div key={a.id} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  {i === nowIndex && <div className="now-line"><span style={{ width: 52, textAlign: "right" }}>{TIME.format(now!)}</span><i /></div>}
+                  {i === nowIndex && <div className="now-line" ref={listNowRef}><span style={{ width: 64, textAlign: "right" }}>{TIME_S.format(now!)}</span><i /></div>}
                   <div className="list-row">
                     <span className="list-time">{TIME.format(new Date(a.startsAt))}</span>
                     <div className="act-card"><Card a={a} member={byId.get(a.authorId)} /></div>
                   </div>
                 </div>
               ))}
+              {isToday && nowIndex === -1 && (
+                <div className="now-line" ref={listNowRef}><span style={{ width: 64, textAlign: "right" }}>{TIME_S.format(now!)}</span><i /></div>
+              )}
             </div>
-            <div className="gantt-wrap only-wide">
+            <div className="gantt-wrap only-wide" ref={ganttRef}>
               <div className="gantt" style={{ width: (endH - startH) * col, height: 52 + rows.length * 74 }}>
                 <div className="gantt-hours">
                   {Array.from({ length: endH - startH }, (_, k) => <span key={k} style={{ width: col }}>{String(startH + k).padStart(2, "0")}:00</span>)}
                 </div>
                 {Array.from({ length: endH - startH }, (_, k) => <span key={k} className="gantt-line" style={{ left: k * col }} />)}
-                {isToday && hourOf(now!.toISOString()) >= startH && hourOf(now!.toISOString()) <= endH && (
-                  <span className="gantt-now" style={{ left: (hourOf(now!.toISOString()) - startH) * col }} />
+                {isToday && nowH >= startH && nowH <= endH && (
+                  <>
+                    <span className="gantt-now" style={{ left: (nowH - startH) * col }} />
+                    <span className="gantt-now-label" style={{ left: (nowH - startH) * col }}>{TIME_S.format(now!)}</span>
+                  </>
                 )}
                 {rows.flatMap((row, r) =>
                   row.map((a) => {

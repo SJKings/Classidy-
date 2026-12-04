@@ -21,12 +21,15 @@ export interface Store {
   getActivities(code: string): Promise<Activity[]>;
   putActivity(code: string, activity: Activity): Promise<void>;
   deleteActivity(code: string, id: string): Promise<void>;
+  /** A number that goes up whenever the project's members or activities change. */
+  getRevision(code: string): Promise<number>;
 }
 
 const k = {
   project: (c: string) => `cls:project:${c}`,
   members: (c: string) => `cls:members:${c}`,
   acts: (c: string) => `cls:acts:${c}`,
+  rev: (c: string) => `cls:rev:${c}`,
 };
 
 /** Keep a project for 30 days after its last day, then let Redis drop it. */
@@ -59,9 +62,11 @@ class RedisStore implements Store {
     await this.redis.hset(k.members(code), { [member.id]: JSON.stringify(member) });
     const p = await this.getProject(code);
     if (p) await this.redis.expireat(k.members(code), expiryFor(p));
+    await this.bump(code, p);
   }
   async deleteMember(code: string, id: string) {
     await this.redis.hdel(k.members(code), id);
+    await this.bump(code);
   }
   async getActivities(code: string) {
     const all = await this.redis.hgetall<Record<string, unknown>>(k.acts(code));
@@ -71,9 +76,19 @@ class RedisStore implements Store {
     await this.redis.hset(k.acts(code), { [activity.id]: JSON.stringify(activity) });
     const p = await this.getProject(code);
     if (p) await this.redis.expireat(k.acts(code), expiryFor(p));
+    await this.bump(code, p);
   }
   async deleteActivity(code: string, id: string) {
     await this.redis.hdel(k.acts(code), id);
+    await this.bump(code);
+  }
+  async getRevision(code: string) {
+    return Number((await this.redis.get(k.rev(code))) ?? 0);
+  }
+  private async bump(code: string, project?: Project | null) {
+    await this.redis.incr(k.rev(code));
+    const p = project ?? (await this.getProject(code));
+    if (p) await this.redis.expireat(k.rev(code), expiryFor(p));
   }
 }
 
@@ -86,6 +101,7 @@ class PostgresStore implements Store {
     this.ready ??= (async () => {
       await this.sql`CREATE TABLE IF NOT EXISTS cls_projects (
         code text PRIMARY KEY, data jsonb NOT NULL, expires_at timestamptz NOT NULL)`;
+      await this.sql`ALTER TABLE cls_projects ADD COLUMN IF NOT EXISTS rev bigint NOT NULL DEFAULT 0`;
       await this.sql`CREATE TABLE IF NOT EXISTS cls_members (
         code text NOT NULL, id text NOT NULL, data jsonb NOT NULL, PRIMARY KEY (code, id))`;
       await this.sql`CREATE TABLE IF NOT EXISTS cls_activities (
@@ -128,10 +144,12 @@ class PostgresStore implements Store {
     await this.sql`INSERT INTO cls_members (code, id, data)
       VALUES (${code}, ${member.id}, ${JSON.stringify(member)}::jsonb)
       ON CONFLICT (code, id) DO UPDATE SET data = EXCLUDED.data`;
+    await this.bump(code);
   }
   async deleteMember(code: string, id: string) {
     await this.init();
     await this.sql`DELETE FROM cls_members WHERE code = ${code} AND id = ${id}`;
+    await this.bump(code);
   }
   async getActivities(code: string) {
     await this.init();
@@ -143,10 +161,20 @@ class PostgresStore implements Store {
     await this.sql`INSERT INTO cls_activities (code, id, data)
       VALUES (${code}, ${activity.id}, ${JSON.stringify(activity)}::jsonb)
       ON CONFLICT (code, id) DO UPDATE SET data = EXCLUDED.data`;
+    await this.bump(code);
   }
   async deleteActivity(code: string, id: string) {
     await this.init();
     await this.sql`DELETE FROM cls_activities WHERE code = ${code} AND id = ${id}`;
+    await this.bump(code);
+  }
+  async getRevision(code: string) {
+    await this.init();
+    const rows = await this.sql`SELECT rev FROM cls_projects WHERE code = ${code}`;
+    return rows.length ? Number(rows[0].rev) : 0;
+  }
+  private async bump(code: string) {
+    await this.sql`UPDATE cls_projects SET rev = rev + 1 WHERE code = ${code}`;
   }
 }
 
@@ -154,6 +182,10 @@ class MemoryStore implements Store {
   private projects = new Map<string, Project>();
   private members = new Map<string, Map<string, StoredMember>>();
   private acts = new Map<string, Map<string, Activity>>();
+  private revs = new Map<string, number>();
+  private bump(code: string) {
+    this.revs.set(code, (this.revs.get(code) ?? 0) + 1);
+  }
 
   private bucket<T>(m: Map<string, Map<string, T>>, code: string) {
     let b = m.get(code);
@@ -173,18 +205,25 @@ class MemoryStore implements Store {
   }
   async putMember(code: string, m: StoredMember) {
     this.bucket(this.members, code).set(m.id, m);
+    this.bump(code);
   }
   async deleteMember(code: string, id: string) {
     this.bucket(this.members, code).delete(id);
+    this.bump(code);
   }
   async getActivities(code: string) {
     return [...this.bucket(this.acts, code).values()];
   }
   async putActivity(code: string, a: Activity) {
     this.bucket(this.acts, code).set(a.id, a);
+    this.bump(code);
   }
   async deleteActivity(code: string, id: string) {
     this.bucket(this.acts, code).delete(id);
+    this.bump(code);
+  }
+  async getRevision(code: string) {
+    return this.revs.get(code) ?? 0;
   }
 }
 
