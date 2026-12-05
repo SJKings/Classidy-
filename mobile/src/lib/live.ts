@@ -1,6 +1,6 @@
 import { fetch } from 'expo/fetch';
 import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { API_URL } from './api';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -21,8 +21,38 @@ export function useLiveProject(code: string | null, onChange: () => void) {
     onChangeRef.current = onChange;
   }, [onChange]);
 
+  // Browsers: EventSource reconnects on its own.
   useEffect(() => {
-    if (!code) return;
+    if (!code || Platform.OS !== 'web' || typeof EventSource === 'undefined') return;
+    let connectedBefore = false;
+    let running = false;
+    let again = false;
+    const notify = async () => {
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      try {
+        do {
+          again = false;
+          await Promise.resolve(onChangeRef.current());
+        } while (again);
+      } finally {
+        running = false;
+      }
+    };
+    const es = new EventSource(`${API_URL}/api/projects/${code}/events`);
+    es.addEventListener('ready', () => {
+      if (connectedBefore) void notify(); // catch up on anything missed
+      connectedBefore = true;
+    });
+    es.addEventListener('change', () => void notify());
+    return () => es.close();
+  }, [code]);
+
+  useEffect(() => {
+    if (!code || Platform.OS === 'web') return;
     let stopped = false;
     let ctrl: AbortController | null = null;
 

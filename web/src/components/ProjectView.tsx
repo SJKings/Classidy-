@@ -173,6 +173,7 @@ export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: Pr
           <div className="row" style={{ fontSize: 14, color: "#475569" }}>
             <span>Add your own activities and get reminders in the app.</span>
             <a className="btn btn-outline" href={`classidy://join?code=${project.code}`}>Open in Classidy</a>
+            <a className="btn btn-primary" href={`/app/join?code=${project.code}`}>Join on the web</a>
           </div>
           <div className="days" role="group" aria-label="Day">
             {days.map((d) => (

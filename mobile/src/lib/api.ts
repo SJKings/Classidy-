@@ -1,6 +1,19 @@
+import { Platform } from 'react-native';
 import type { Activity, Member, Project, ProjectBundle } from './types';
 
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://classidy.site').replace(/\/$/, '');
+/**
+ * Where the Classidy API lives. The web app is served from classidy.site/app,
+ * so in a browser on that site it talks to its own origin.
+ */
+function apiUrl(): string {
+  const fromEnv = process.env.EXPO_PUBLIC_API_URL;
+  if (fromEnv) return fromEnv.replace(/\/$/, '');
+  const origin = Platform.OS === 'web' ? globalThis.location?.origin : undefined;
+  if (origin && /^https:\/\/(www\.)?classidy\.site$/.test(origin)) return origin;
+  return 'https://classidy.site';
+}
+
+export const API_URL = apiUrl();
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {

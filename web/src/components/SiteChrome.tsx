@@ -18,6 +18,7 @@ export function SiteHeader({ nav = true }: { nav?: boolean }) {
           </nav>
         )}
         <div className="spacer" />
+        <a href="/app" className="btn btn-outline header-web-btn">Open web app</a>
         <a href={PLAY_URL} className="btn btn-primary">Get the app</a>
       </div>
     </header>

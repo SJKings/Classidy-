@@ -11,9 +11,11 @@ import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ClassidyProvider } from '@/lib/classidy';
+import { DialogHost } from '@/lib/dialog';
+import { WEB_MAX_WIDTH } from '@/lib/hooks';
 import { snooze } from '@/lib/notifications';
 import { colors } from '@/lib/theme';
 
@@ -53,18 +55,35 @@ export default function RootLayout() {
     if (loaded) SplashScreen.hideAsync();
   }, [loaded]);
 
+  // Browser: the page around the centred app.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.body.style.backgroundColor = '#E9EEF6';
+    document.title = 'Classidy';
+  }, []);
+
   if (!loaded) return null;
 
   return (
     <SafeAreaProvider>
       <ClassidyProvider>
         <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'default' }}>
-          <Stack.Screen name="index" options={{ animation: 'none' }} />
-          <Stack.Screen name="alerts" options={{ animation: 'none' }} />
-          <Stack.Screen name="settings" options={{ animation: 'none' }} />
-          <Stack.Screen name="project/[code]/add" options={{ presentation: 'transparentModal', animation: 'slide_from_bottom' }} />
-        </Stack>
+        {/* In a wide browser window the app is a 10" tablet screen, centred. */}
+        <View
+          style={
+            Platform.OS === 'web'
+              ? { flex: 1, width: '100%', maxWidth: WEB_MAX_WIDTH, alignSelf: 'center', overflow: 'hidden', borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.line }
+              : { flex: 1 }
+          }
+        >
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'default' }}>
+            <Stack.Screen name="index" options={{ animation: 'none' }} />
+            <Stack.Screen name="alerts" options={{ animation: 'none' }} />
+            <Stack.Screen name="settings" options={{ animation: 'none' }} />
+            <Stack.Screen name="project/[code]/add" options={{ presentation: 'transparentModal', animation: 'slide_from_bottom' }} />
+          </Stack>
+        </View>
+        <DialogHost />
       </ClassidyProvider>
     </SafeAreaProvider>
   );

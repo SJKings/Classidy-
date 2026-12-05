@@ -7,7 +7,8 @@ import { BottomNav, SideNav } from '@/components/Nav';
 import { Button, Icon, T } from '@/components/ui';
 import { useClassidy } from '@/lib/classidy';
 import { useLayout, useNow } from '@/lib/hooks';
-import { ensurePermission } from '@/lib/notifications';
+import { showDialog } from '@/lib/dialog';
+import { ensurePermission, webPermission } from '@/lib/notifications';
 import { colors } from '@/lib/theme';
 import { hhmm, longDate, relativeStart } from '@/lib/time';
 
@@ -20,7 +21,10 @@ export default function Alerts() {
 
   useFocusEffect(
     useCallback(() => {
-      if (Platform.OS === 'web') return setPermission('unsupported');
+      if (Platform.OS === 'web') {
+        const w = webPermission();
+        return setPermission(w === 'default' ? 'undetermined' : w);
+      }
       Notifications.getPermissionsAsync().then((p) => setPermission(p.granted ? 'granted' : p.canAskAgain ? 'undetermined' : 'denied'));
     }, []),
   );
@@ -48,11 +52,20 @@ export default function Alerts() {
       {permission !== 'granted' && permission !== 'unsupported' && (
         <View style={{ backgroundColor: colors.blueSoft, borderRadius: 16, padding: 16, gap: 10 }}>
           <T w="bold" style={{ fontSize: 15 }}>Turn on notifications</T>
-          <T style={{ color: colors.text2 }}>Classidy needs permission to remind you when activities are about to start.</T>
+          <T style={{ color: colors.text2 }}>
+            {Platform.OS === 'web'
+              ? 'Classidy can remind you in this browser when activities are about to start, while Classidy is open in a tab.'
+              : 'Classidy needs permission to remind you when activities are about to start.'}
+          </T>
           <Button
-            title={permission === 'denied' ? 'Open settings' : 'Allow notifications'}
+            title={permission === 'denied' ? (Platform.OS === 'web' ? 'How to turn them on' : 'Open settings') : 'Allow notifications'}
             onPress={async () => {
-              if (permission === 'denied') return Linking.openSettings();
+              if (permission === 'denied') {
+                if (Platform.OS === 'web') {
+                  return showDialog('Notifications are blocked', 'Allow notifications for classidy.site in your browser’s site settings (the icon next to the address), then reload this page.');
+                }
+                return Linking.openSettings();
+              }
               const ok = await ensurePermission();
               setPermission(ok ? 'granted' : 'denied');
               if (ok) void refreshAll();

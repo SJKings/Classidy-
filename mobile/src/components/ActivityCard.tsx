@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { colors } from '@/lib/theme';
 import { durationLabel, reminderShort } from '@/lib/time';
 import type { Activity, Member } from '@/lib/types';
@@ -18,9 +18,11 @@ export function ActivityCard({
   const r = reminderShort(a.remindMinutes);
   return (
     <Pressable
+      // In a browser a click opens the options; there is no long press with a mouse.
+      onPress={Platform.OS === 'web' ? onLongPress : undefined}
       onLongPress={onLongPress}
       accessibilityRole={onLongPress ? 'button' : undefined}
-      accessibilityHint={onLongPress ? 'Long press for options' : undefined}
+      accessibilityHint={onLongPress ? (Platform.OS === 'web' ? 'Click for options' : 'Long press for options') : undefined}
       style={{
         flex: 1,
         minWidth: 0,

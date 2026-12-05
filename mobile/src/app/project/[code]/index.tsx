@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DayStrip } from '@/components/DayStrip';
 import { SideNav } from '@/components/Nav';
@@ -9,8 +9,10 @@ import { GanttTimeline, ListTimeline } from '@/components/Timelines';
 import { Avatar, AvatarStack, Button, Icon, IconButton, Pill, statusFor, T } from '@/components/ui';
 import { API_URL, formatCode, normaliseCode } from '@/lib/api';
 import { useClassidy } from '@/lib/classidy';
+import { showDialog } from '@/lib/dialog';
 import { useLayout, useNow } from '@/lib/hooks';
 import { useLiveProject } from '@/lib/live';
+import { shareText } from '@/lib/share';
 import { colors } from '@/lib/theme';
 import { dayKey, hhmm, projectDays, relativeStart } from '@/lib/time';
 import type { Activity } from '@/lib/types';
@@ -78,18 +80,16 @@ export default function ProjectScreen() {
     setTimeout(() => setCopied(false), 1500);
   };
   const shareCode = () =>
-    Share.share({
-      message: `Join “${project.name}” on Classidy with code ${displayCode}\n${API_URL}/p/${project.code}`,
-    });
+    shareText(`Join “${project.name}” on Classidy with code ${displayCode}\n${API_URL}/p/${project.code}`);
 
   const openMenu = () =>
-    Alert.alert(project.name, undefined, [
+    showDialog(project.name, undefined, [
       { text: 'Share code', onPress: () => void shareCode() },
       {
         text: 'Leave project',
         style: 'destructive',
         onPress: () =>
-          Alert.alert('Leave this project?', 'You will stop getting its reminders. You can join again with the code.', [
+          showDialog('Leave this project?', 'You will stop getting its reminders. You can join again with the code.', [
             { text: 'Cancel', style: 'cancel' },
             { text: 'Leave', style: 'destructive', onPress: () => leaveProject(code).then(() => router.replace('/')) },
           ]),
@@ -99,9 +99,9 @@ export default function ProjectScreen() {
 
   const onActivityLongPress = (a: Activity) => {
     const canRemove = a.authorId === myId || isOwner;
-    Alert.alert(a.title, `${hhmm(new Date(a.startsAt))} – ${hhmm(new Date(a.endsAt))} · added by ${a.authorName}`, [
+    showDialog(a.title, `${hhmm(new Date(a.startsAt))} – ${hhmm(new Date(a.endsAt))} · added by ${a.authorName}`, [
       ...(canRemove
-        ? [{ text: 'Remove activity', style: 'destructive' as const, onPress: () => deleteActivity(code, a.id).catch((e: Error) => Alert.alert('Could not remove it', e.message)) }]
+        ? [{ text: 'Remove activity', style: 'destructive' as const, onPress: () => deleteActivity(code, a.id).catch((e: Error) => showDialog('Could not remove it', e.message)) }]
         : []),
       { text: 'Close', style: 'cancel' as const },
     ]);

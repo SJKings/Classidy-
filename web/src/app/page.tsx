@@ -37,7 +37,7 @@ export default function Home() {
                   <PlayIcon />
                   <span className="play-label"><small>GET IT ON</small><span>Google Play</span></span>
                 </a>
-                <a href="#how" className="btn btn-lg btn-outline">See how it works</a>
+                <a href="/app" className="btn btn-lg btn-outline">Use it on the web</a>
               </div>
               <CodeForm />
               <div className="checks">

@@ -34,6 +34,14 @@ Shared project timelines with reminders. Someone starts a project and shares its
 
 Members authenticate with `Authorization: Bearer <device key>`.
 
+## Web app
+
+The same app runs in a browser at **https://classidy.site/app**, using the 10" tablet layout (sidebar from 1000px wide, upright tablet layout from 700px, phone layout below that; centred at 1280px on big screens).
+
+- It's built from `mobile/` with `expo export --platform web` by `web/scripts/export-web-app.sh`, which runs automatically before `next build` (the `prebuild` script) and writes to `web/public/app` (not committed). Set `SKIP_WEB_APP=1` to skip it.
+- Browser-only pieces: dialogs drawn in the page instead of system alerts (`lib/dialog.tsx`), the browser's date/time inputs (`components/DateTimeField.tsx`; phones use `DateTimeField.native.tsx`), share falls back to copying, click opens an activity's options, live updates use `EventSource`, and reminders show as browser notifications while Classidy is open in a tab.
+- Each browser is its own device: projects joined in one browser aren't in another unless you join there too.
+
 ## Live updates
 
 Open project screens (in the app and at `/p/CODE` on the website) stay connected to

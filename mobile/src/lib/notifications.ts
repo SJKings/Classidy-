@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
 import { Platform } from 'react-native';
 import { hhmm } from './time';
 import type { JoinedProject, ProjectBundle } from './types';
@@ -45,8 +46,21 @@ export async function setupNotifications(): Promise<void> {
   ]);
 }
 
+type WebPermission = 'granted' | 'denied' | 'default' | 'unsupported';
+
+/** Browser notification permission ('unsupported' when the browser has none). */
+export function webPermission(): WebPermission {
+  const N = (globalThis as { Notification?: { permission: NotificationPermission } }).Notification;
+  return N ? N.permission : 'unsupported';
+}
+
 export async function ensurePermission(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
+  if (Platform.OS === 'web') {
+    const state = webPermission();
+    if (state === 'granted') return true;
+    if (state !== 'default') return false;
+    return (await Notification.requestPermission()) === 'granted';
+  }
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
   if (!current.canAskAgain) return false;
@@ -81,10 +95,43 @@ function reminderTitle(title: string, minutes: number): string {
   return `${title} starts in ${minutes} min`;
 }
 
+// Browser reminders: timers that show a notification while Classidy is open in a tab.
+const webTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const WEB_AHEAD_MS = 24 * 60 * 60_000; // timers are re-made on every sync (at least once a minute)
+
+function scheduleWeb(due: { at: number; content: Notifications.NotificationContentInput }[]) {
+  for (const t of webTimers.values()) clearTimeout(t);
+  webTimers.clear();
+  if (webPermission() !== 'granted') return;
+  const now = Date.now();
+  for (const d of due) {
+    if (d.at - now > WEB_AHEAD_MS) continue;
+    const data = d.content.data as { code?: string; activityId?: string };
+    const id = `${data.code}:${data.activityId}`;
+    webTimers.set(
+      id,
+      setTimeout(() => {
+        webTimers.delete(id);
+        try {
+          const n = new Notification(d.content.title ?? 'Classidy reminder', { body: d.content.body ?? undefined, tag: id, icon: '/app/favicon.ico' });
+          n.onclick = () => {
+            globalThis.focus?.();
+            if (data.code) router.push({ pathname: '/project/[code]', params: { code: data.code } });
+            n.close();
+          };
+        } catch {
+          /* the browser refused to show it */
+        }
+      }, d.at - now),
+    );
+  }
+}
+
 export async function syncReminders(joined: JoinedProject[], bundles: Record<string, ProjectBundle | undefined>) {
-  if (Platform.OS === 'web') return;
-  const permission = await Notifications.getPermissionsAsync();
-  if (!permission.granted) return;
+  if (Platform.OS !== 'web') {
+    const permission = await Notifications.getPermissionsAsync();
+    if (!permission.granted) return;
+  }
 
   const now = Date.now();
   const due: { at: number; content: Notifications.NotificationContentInput }[] = [];
@@ -110,6 +157,7 @@ export async function syncReminders(joined: JoinedProject[], bundles: Record<str
     }
   }
   due.sort((x, y) => x.at - y.at);
+  if (Platform.OS === 'web') return scheduleWeb(due);
 
   const pending = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(

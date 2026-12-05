@@ -26,7 +26,12 @@
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "name": "Classidy",
+      "shortName": "Classidy",
+      "description": "Shared project timelines with reminders",
+      "themeColor": "#2563EB",
+      "backgroundColor": "#E9EEF6"
     },
     "plugins": [
       "expo-router",
@@ -51,7 +56,8 @@
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": true,
+      "baseUrl": "/app"
     },
     "extra": {
       "eas": {

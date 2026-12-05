@@ -40,3 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
+
+# Built from ../mobile by scripts/export-web-app.sh
+/public/app

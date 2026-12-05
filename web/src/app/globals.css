@@ -171,3 +171,5 @@ button, input { font-family: inherit; }
 .legal a { color: #2563EB; font-weight: 600; }
 .legal-updated { color: #64748B; font-size: 14px; margin-bottom: 28px !important; }
 @media (max-width: 600px) { .legal { padding-top: 32px; } .legal h1 { font-size: 32px; } }
+.header-web-btn { margin-right: 8px; }
+@media (max-width: 560px) { .header-web-btn { display: none; } }
