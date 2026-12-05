@@ -180,7 +180,7 @@ export default function ProjectScreen() {
         <Pressable accessibilityRole="button" onPress={shareCode} style={{ flex: 1, height: 42, borderRadius: 10, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
           <T w="bold" style={{ color: colors.ink }}>Share code</T>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => setShowShare(false)} style={{ height: 42, paddingHorizontal: 16, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" onPress={() => setShowShare(false)} style={{ height: 42, paddingHorizontal: 16, borderRadius: 10, backgroundColor: 'rgba(22,24,29,0.22)', alignItems: 'center', justifyContent: 'center' }}>
           <T w="bold" style={{ color: colors.white }}>Later</T>
         </Pressable>
       </View>

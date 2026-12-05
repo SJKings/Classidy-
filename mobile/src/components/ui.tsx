@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -39,19 +39,37 @@ export function LogoMark({ size = 34, inverted = false }: { size?: number; inver
   );
 }
 
-/** The highlight blend, drawn behind a card's content (fills its parent; give the parent overflow hidden). */
+/**
+ * The highlight blend, drawn behind a card's content (give the card overflow hidden).
+ * It measures the card and draws at that exact size: percentage sizes in an absolutely
+ * placed SVG don't stretch on Android, which left a hard edge and a flat strip.
+ */
 export function GradientFill({ id = 'g', radius = 0 }: { id?: string; radius?: number }) {
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   return (
-    <Svg style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" accessibilityElementsHidden importantForAccessibility="no">
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0.35">
-          {GRADIENT.map((c, i) => (
-            <Stop key={c} offset={i / (GRADIENT.length - 1)} stopColor={c} />
-          ))}
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" rx={radius} fill={`url(#${id})`} />
-    </Svg>
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (!size || Math.abs(size.w - width) > 0.5 || Math.abs(size.h - height) > 0.5) setSize({ w: width, h: height });
+      }}
+    >
+      {size && size.w > 0 && size.h > 0 && (
+        <Svg width={size.w} height={size.h}>
+          <Defs>
+            <LinearGradient id={id} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={size.w} y2={size.h + size.w * 0.15}>
+              {GRADIENT.map((c, i) => (
+                <Stop key={c} offset={i / (GRADIENT.length - 1)} stopColor={c} stopOpacity={1} />
+              ))}
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={size.w} height={size.h} rx={radius} fill={`url(#${id})`} />
+        </Svg>
+      )}
+    </View>
   );
 }
 
