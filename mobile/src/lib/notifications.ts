@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -149,6 +150,7 @@ export async function getPushToken(): Promise<string | null> {
 function reminderTitle(title: string, minutes: number): string {
   if (minutes === 0) return `${title} is starting now`;
   if (minutes === 60) return `${title} starts in 1 hour`;
+  if (minutes === 1) return `${title} starts in 1 min`;
   return `${title} starts in ${minutes} min`;
 }
 
@@ -163,21 +165,46 @@ function scheduleWeb(due: { at: number; content: Notifications.NotificationConte
   const now = Date.now();
   for (const d of due) {
     if (d.at - now > WEB_AHEAD_MS) continue;
-    const data = d.content.data as { code?: string; activityId?: string };
+    const data = d.content.data as { code?: string; activityId?: string; kind?: string };
     const id = `${data.code}:${data.activityId}`;
+    const ring = () =>
+      tabReminderDue({
+        title: d.content.title ?? 'Classidy reminder',
+        body: d.content.body ?? undefined,
+        tag: id,
+        url: `/app/project/${data.code}`,
+      });
+    // A late reminder rings now: a timer could be cleared by the next sync before it fires.
+    if (data.kind === `${KIND}-late`) {
+      ring();
+      continue;
+    }
     webTimers.set(
       id,
       setTimeout(() => {
         webTimers.delete(id);
-        tabReminderDue({
-          title: d.content.title ?? 'Classidy reminder',
-          body: d.content.body ?? undefined,
-          tag: id,
-          url: `/app/project/${data.code}`,
-        });
+        ring();
       }, d.at - now),
     );
   }
+}
+
+// Reminders already scheduled or shown on this device, so a late one (see below) rings once only.
+const HANDLED_KEY = 'classidy.handledReminders';
+let handled: Record<string, number> | null = null;
+async function loadHandled(): Promise<Record<string, number>> {
+  if (handled) return handled;
+  try {
+    handled = JSON.parse((await AsyncStorage.getItem(HANDLED_KEY)) ?? '{}') as Record<string, number>;
+  } catch {
+    handled = {};
+  }
+  return handled;
+}
+async function saveHandled(h: Record<string, number>) {
+  const cutoff = Date.now() - 2 * 86_400_000;
+  for (const k of Object.keys(h)) if (h[k] < cutoff) delete h[k];
+  await AsyncStorage.setItem(HANDLED_KEY, JSON.stringify(h)).catch(() => undefined);
 }
 
 export async function syncReminders(joined: JoinedProject[], bundles: Record<string, ProjectBundle | undefined>) {
@@ -187,6 +214,8 @@ export async function syncReminders(joined: JoinedProject[], bundles: Record<str
   }
 
   const now = Date.now();
+  const seen = await loadHandled();
+  let seenChanged = false;
   const due: { at: number; content: Notifications.NotificationContentInput }[] = [];
   for (const j of joined) {
     const b = bundles[j.code];
@@ -194,15 +223,31 @@ export async function syncReminders(joined: JoinedProject[], bundles: Record<str
     for (const a of b.activities) {
       if (a.remindMinutes === null) continue;
       if (!a.notifyAll && a.authorId !== j.memberId) continue;
-      const at = Date.parse(a.startsAt) - a.remindMinutes * 60_000;
-      if (at <= now + 5_000) continue;
+      const start = Date.parse(a.startsAt);
+      let at = start - a.remindMinutes * 60_000;
+      let minutes: number = a.remindMinutes;
+      let late = false;
+      const key = `${a.id}:${a.startsAt}:${a.remindMinutes}`;
+      if (at <= now + 5_000) {
+        // The reminder time has passed (the activity was added or changed late, or the
+        // phone was off). If it hasn't started yet and this device hasn't rung for it, ring now.
+        if (start <= now || seen[key]) continue;
+        at = now + 1_000;
+        late = true;
+        minutes = Math.max(0, Math.round((start - now) / 60_000));
+      }
+      if (!seen[key]) {
+        seen[key] = start;
+        seenChanged = true;
+      }
       const added = a.authorId === j.memberId ? 'Added by you' : `Added by ${a.authorName}`;
       due.push({
         at,
         content: {
-          title: reminderTitle(a.title, a.remindMinutes),
+          title: reminderTitle(a.title, minutes),
           body: `${b.project.name} · ${added} · ${hhmm(new Date(a.startsAt))} – ${hhmm(new Date(a.endsAt))}`,
-          data: { kind: KIND, code: b.project.code, activityId: a.id },
+          // Late ones get their own kind so the next sync doesn't cancel them before they ring.
+          data: { kind: late ? `${KIND}-late` : KIND, code: b.project.code, activityId: a.id },
           categoryIdentifier: CATEGORY,
           sound: 'default',
            
@@ -212,6 +257,7 @@ export async function syncReminders(joined: JoinedProject[], bundles: Record<str
     }
   }
   due.sort((x, y) => x.at - y.at);
+  if (seenChanged) await saveHandled(seen);
   if (Platform.OS === 'web') return scheduleWeb(due);
 
   const pending = await Notifications.getAllScheduledNotificationsAsync();

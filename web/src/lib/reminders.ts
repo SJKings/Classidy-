@@ -61,7 +61,8 @@ async function enqueueAt(msg: Extract<ReminderMessage, { kind: "activity" }>, ke
 /** Queue the reminder for an activity, if it has one that is still to come. Never throws. */
 export async function queueReminder(code: string, a: Activity): Promise<void> {
   const fireAt = fireAtOf(a);
-  if (fireAt === null || fireAt < Date.now() - 60_000 || !webPushReady()) return;
+  // A reminder whose time has already passed still rings (right away) if the activity hasn't started.
+  if (fireAt === null || Date.parse(a.startsAt) <= Date.now() || !webPushReady()) return;
   try {
     await enqueueAt({ kind: "activity", code, activityId: a.id, fireAt }, `${a.id}:${fireAt}`);
   } catch (err) {
@@ -108,19 +109,20 @@ export async function handleReminder(msg: ReminderMessage): Promise<void> {
     return;
   }
   if (early > 0) await sleep(early);
-  if (Date.now() - msg.fireAt > 15 * 60_000) return; // far too late to be useful
 
   const store = getStore();
   const project = await store.getProject(msg.code);
   const a = project && (await store.getActivities(msg.code)).find((x) => x.id === msg.activityId);
   if (!project || !a || fireAtOf(a) !== msg.fireAt) return; // removed or changed since
+  if (Date.parse(a.startsAt) <= Date.now()) return; // already started: too late to be useful
   if (!(await store.claimOnce(`push:${a.id}:${msg.fireAt}`))) return; // already sent
 
   const members = await store.getMembers(msg.code);
   const to = members.filter((m) => m.webPush && (a.notifyAll || m.id === a.authorId));
-  const minutes = a.remindMinutes ?? 0;
+  // Minutes left now, which is less than asked for when the reminder was set late.
+  const minutes = Math.min(a.remindMinutes ?? 0, Math.max(0, Math.round((Date.parse(a.startsAt) - Date.now()) / 60_000)));
   const title =
-    minutes === 0 ? `${a.title} is starting now` : minutes === 60 ? `${a.title} starts in 1 hour` : `${a.title} starts in ${minutes} min`;
+    minutes === 0 ? `${a.title} is starting now` : minutes === 60 ? `${a.title} starts in 1 hour` : minutes === 1 ? `${a.title} starts in 1 min` : `${a.title} starts in ${minutes} min`;
   const gone = await pushTo(
     to.map((m) => m.webPush!),
     {
