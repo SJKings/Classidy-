@@ -1,26 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, View, type AlertButton } from 'react-native';
+import { Modal, Pressable, View, type AlertButton } from 'react-native';
 import { T } from '@/components/ui';
 import { colors } from './theme';
 
 /**
- * Alerts and option menus that work everywhere. Phones and tablets use the
- * system dialog (Alert.alert); in a browser, where Alert does nothing, the same
- * buttons are shown in a dialog drawn by <DialogHost />.
+ * Alerts and option menus, drawn by <DialogHost /> in the app's own style so
+ * they look the same on phones, tablets and in a browser (the system dialog
+ * on Android didn't match the design, and Alert does nothing on the web).
  */
 type Dialog = { title: string; message?: string; buttons: AlertButton[] };
 
 let show: ((d: Dialog | null) => void) | null = null;
 
 export function showDialog(title: string, message?: string, buttons: AlertButton[] = [{ text: 'OK' }]) {
-  if (Platform.OS !== 'web') {
-    Alert.alert(title, message, buttons);
-    return;
-  }
   show?.({ title, message, buttons: buttons.length ? buttons : [{ text: 'OK' }] });
 }
 
-/** Mount once, near the root. Renders nothing except in a browser. */
+/** Mount once, near the root. */
 export function DialogHost() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   useEffect(() => {
@@ -29,7 +25,7 @@ export function DialogHost() {
       show = null;
     };
   }, []);
-  if (Platform.OS !== 'web' || !dialog) return null;
+  if (!dialog) return null;
 
   const cancel = dialog.buttons.find((b) => b.style === 'cancel');
   const close = () => setDialog(null);
@@ -37,7 +33,7 @@ export function DialogHost() {
   const ordered = [...dialog.buttons.filter((b) => b.style !== 'cancel'), ...(cancel ? [cancel] : [])];
 
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={() => { close(); cancel?.onPress?.(); }}>
+    <Modal transparent visible statusBarTranslucent animationType="fade" onRequestClose={() => { close(); cancel?.onPress?.(); }}>
       <Pressable
         accessibilityLabel="Close"
         onPress={() => { close(); cancel?.onPress?.(); }}
@@ -46,7 +42,7 @@ export function DialogHost() {
         <Pressable
           accessibilityRole="alert"
           onPress={() => undefined}
-          style={{ width: '100%', maxWidth: 420, backgroundColor: colors.white, borderRadius: 22, padding: 22, gap: 16, shadowColor: '#0F172A', shadowOpacity: 0.18, shadowRadius: 30, shadowOffset: { width: 0, height: 12 } }}
+          style={{ width: '100%', maxWidth: 420, backgroundColor: colors.white, borderRadius: 20, padding: 22, gap: 16, shadowColor: '#16181D', shadowOpacity: 0.18, shadowRadius: 30, shadowOffset: { width: 0, height: 12 }, elevation: 12 }}
         >
           <View style={{ gap: 6 }}>
             <T w="extrabold" accessibilityRole="header" style={{ fontSize: 18 }}>{dialog.title}</T>
