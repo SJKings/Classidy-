@@ -13,7 +13,9 @@ export default function Join() {
   const params = useLocalSearchParams<{ code?: string }>();
   const { displayName, joinProject, joined } = useClassidy();
   const [code, setCode] = useState(params.code ? formatCode(params.code) : '');
-  const [name, setName] = useState(displayName);
+  // null until typed in, so a saved name that loads late still shows.
+  const [typedName, setName] = useState<string | null>(null);
+  const name = typedName ?? displayName;
   const [lookup, setLookup] = useState<{ code: string; bundle?: ProjectBundle; error?: string }>({ code: '' });
   const [joinError, setJoinError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -72,7 +74,9 @@ export default function Join() {
               accessibilityLabel="Project code"
               value={code}
               onChangeText={(t) => {
-                setCode(formatCode(t).slice(0, 7));
+                // A pasted invite ("…classidy.site/p/K4P29X") becomes its code.
+                const fromLink = /\/p\/([A-Za-z0-9-]{6,7})/.exec(t)?.[1];
+                setCode(formatCode(normaliseCode(fromLink ?? t).slice(0, 6)));
                 setJoinError('');
               }}
               onFocus={() => setFocus('code')}
@@ -82,7 +86,6 @@ export default function Join() {
               autoFocus={!params.code}
               placeholder="K4P-29X"
               placeholderTextColor="#94A3B8"
-              maxLength={7}
               style={{
                 height: 64,
                 borderRadius: 16,

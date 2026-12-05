@@ -41,13 +41,19 @@ export function useLayout() {
 /** The widest the web app gets: a 10" tablet held sideways. */
 export const WEB_MAX_WIDTH = 1280;
 
+/** A roomy browser window shows the app as a floating panel with a 20px margin. */
+export function webFloating(width: number, height: number): boolean {
+  return width >= 1060 && height >= 640;
+}
+
 /**
  * In a browser the app uses the 10" tablet layouts, chosen by width alone
  * (browser windows are often short): the sidebar layout from 1000px, the
  * upright tablet layout from 700px, and the phone layout on phones.
  */
 function webLayout(windowWidth: number, height: number) {
-  const width = Math.min(windowWidth, WEB_MAX_WIDTH);
+  // The app's own width: the window less the floating panel's margin and borders.
+  const width = Math.min(webFloating(windowWidth, height) ? windowWidth - 42 : windowWidth - 2, WEB_MAX_WIDTH);
   const tablet = width >= 700;
   const landscape = width >= 1000;
   return {

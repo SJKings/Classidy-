@@ -11,7 +11,9 @@ import { addDays, dayKey } from '@/lib/time';
 export default function NewProject() {
   const { displayName, createProject } = useClassidy();
   const [name, setName] = useState('');
-  const [who, setWho] = useState(displayName);
+  // null until typed in, so a saved name that loads late still shows.
+  const [typedWho, setWho] = useState<string | null>(null);
+  const who = typedWho ?? displayName;
   const [start, setStart] = useState(() => new Date());
   const [end, setEnd] = useState(() => addDays(new Date(), 6));
   const [busy, setBusy] = useState(false);
@@ -52,7 +54,9 @@ export default function NewProject() {
               value={start}
               onChange={(d) => {
                 setStart(d);
+                // Keep the end on or after the start, and within a year of it.
                 if (dayKey(end) < dayKey(d)) setEnd(d);
+                else if (dayKey(end) > dayKey(addDays(d, 366))) setEnd(addDays(d, 366));
               }}
             />
             <DateTimeField label="Ends" mode="date" value={end} onChange={setEnd} minimumDate={start} maximumDate={addDays(start, 366)} />

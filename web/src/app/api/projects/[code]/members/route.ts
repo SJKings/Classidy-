@@ -32,11 +32,19 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/projects
 
 /** Leave a project (this device only). */
 export const DELETE = handle(async (req: Request, ctx: RouteContext<"/api/projects/[code]/members">) => {
-  const { code } = await loadProject((await ctx.params).code);
+  const { code, project } = await loadProject((await ctx.params).code);
   const key = deviceKeyFrom(req);
   if (!key) throw new HttpError(401, "Missing device key");
   const store = getStore();
-  const me = (await store.getMembers(code)).find((m) => m.keyHash === hashKey(key));
-  if (me) await store.deleteMember(code, me.id);
+  const members = await store.getMembers(code);
+  const me = members.find((m) => m.keyHash === hashKey(key));
+  if (me) {
+    await store.deleteMember(code, me.id);
+    // The owner left: the longest-standing member takes over, so someone can still tidy up activities.
+    if (project.ownerId === me.id) {
+      const next = members.filter((m) => m.id !== me.id).sort((a, b) => a.joinedAt.localeCompare(b.joinedAt))[0];
+      if (next) await store.updateProject({ ...project, ownerId: next.id });
+    }
+  }
   return json({ ok: true });
 });

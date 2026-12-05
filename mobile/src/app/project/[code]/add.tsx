@@ -166,6 +166,8 @@ export default function AddActivity() {
               onValueChange={setNotifyAll}
               trackColor={{ true: colors.accent, false: colors.field }}
               thumbColor={colors.white}
+              // react-native-web colours the "on" thumb separately.
+              {...({ activeThumbColor: colors.white } as object)}
             />
           </View>
 

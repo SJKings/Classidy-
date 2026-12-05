@@ -15,6 +15,8 @@ import type { Activity, Project, StoredMember } from "./types";
 export interface Store {
   createProject(project: Project): Promise<boolean>; // false if code taken
   getProject(code: string): Promise<Project | null>;
+  /** Overwrite an existing project's details (e.g. a new owner). */
+  updateProject(project: Project): Promise<void>;
   getMembers(code: string): Promise<StoredMember[]>;
   putMember(code: string, member: StoredMember): Promise<void>;
   deleteMember(code: string, id: string): Promise<void>;
@@ -53,6 +55,11 @@ class RedisStore implements Store {
   async getProject(code: string) {
     const v = await this.redis.get(k.project(code));
     return v ? parse<Project>(v) : null;
+  }
+  async updateProject(project: Project) {
+    await this.redis.set(k.project(project.code), JSON.stringify(project), { xx: true });
+    await this.redis.expireat(k.project(project.code), expiryFor(project));
+    await this.bump(project.code, project);
   }
   async getMembers(code: string) {
     const all = await this.redis.hgetall<Record<string, unknown>>(k.members(code));
@@ -127,6 +134,10 @@ class PostgresStore implements Store {
     const rows = await this.sql`SELECT data FROM cls_projects
       WHERE code = ${code} AND expires_at >= now()`;
     return rows.length ? parse<Project>(rows[0].data) : null;
+  }
+  async updateProject(project: Project) {
+    await this.init();
+    await this.sql`UPDATE cls_projects SET data = ${JSON.stringify(project)}::jsonb, rev = rev + 1 WHERE code = ${project.code}`;
   }
   async getMembers(code: string) {
     await this.init();
@@ -206,6 +217,11 @@ class MemoryStore implements Store {
   }
   async getProject(code: string) {
     return this.projects.get(code) ?? null;
+  }
+  async updateProject(p: Project) {
+    if (!this.projects.has(p.code)) return;
+    this.projects.set(p.code, p);
+    this.bump(p.code);
   }
   async getMembers(code: string) {
     return [...this.bucket(this.members, code).values()];

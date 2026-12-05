@@ -15,7 +15,7 @@ import { Platform, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ClassidyProvider } from '@/lib/classidy';
 import { DialogHost } from '@/lib/dialog';
-import { WEB_MAX_WIDTH } from '@/lib/hooks';
+import { WEB_MAX_WIDTH, webFloating } from '@/lib/hooks';
 import { snooze } from '@/lib/notifications';
 import { colors } from '@/lib/theme';
 
@@ -52,7 +52,7 @@ export default function RootLayout() {
   useNotificationTaps();
   const win = useWindowDimensions();
   // A roomy browser window shows the app as a floating panel on a grey page, like the reference dashboard.
-  const floating = Platform.OS === 'web' && win.width >= 1060 && win.height >= 640;
+  const floating = Platform.OS === 'web' && webFloating(win.width, win.height);
 
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();

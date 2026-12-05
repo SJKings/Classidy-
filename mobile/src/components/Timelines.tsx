@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useNow } from '@/lib/hooks';
 import { colors } from '@/lib/theme';
-import { dayKey, hhmm, hhmmss } from '@/lib/time';
+import { dayKey, hhmm, hhmmss, weekdayShort } from '@/lib/time';
 import type { Activity, Member } from '@/lib/types';
 import { ActivityCard } from './ActivityCard';
 import { T } from './ui';
@@ -45,7 +45,7 @@ export function ListTimeline({ activities, members, now, day, onActivityLongPres
           {i === nowIndex && <NowLine labelWidth={56} onY={onNowY} />}
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <T w="semibold" style={{ width: 56, paddingTop: 13, fontSize: 12, color: colors.muted, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
-              {hhmm(new Date(a.startsAt))}
+              {dayKey(new Date(a.startsAt)) === day ? hhmm(new Date(a.startsAt)) : `${weekdayShort(new Date(a.startsAt))}\n${hhmm(new Date(a.startsAt))}`}
             </T>
             <ActivityCard
               activity={a}
@@ -84,7 +84,8 @@ function GanttNow({ startH, endH, col }: { startH: number; endH: number; col: nu
 
 /** Tablet: hours across the top, activities as bars, packed into as few rows as fit. */
 export function GanttTimeline({ activities, members, now, day, onActivityLongPress, minCol = 75, width }: Props & { minCol?: number; width: number }) {
-  const starts = activities.map((a) => hourOf(new Date(a.startsAt)));
+  // Carried over from an earlier day: the bar starts at midnight.
+  const starts = activities.map((a) => (dayKey(new Date(a.startsAt)) === day ? hourOf(new Date(a.startsAt)) : 0));
   const ends = activities.map((a) => (dayKey(new Date(a.endsAt)) === day ? hourOf(new Date(a.endsAt)) : 24));
   const startH = Math.max(0, Math.min(8, ...starts.map(Math.floor)));
   const endH = Math.min(24, Math.max(18, ...ends.map(Math.ceil)));

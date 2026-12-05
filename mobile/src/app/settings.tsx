@@ -1,7 +1,8 @@
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { Linking, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNav, SideNav } from '@/components/Nav';
 import { Button, Field, T } from '@/components/ui';
@@ -13,7 +14,9 @@ import { colors, CONTACT_EMAIL, PRIVACY_URL, TERMS_URL } from '@/lib/theme';
 export default function Settings() {
   const { displayName, setName, joined } = useClassidy();
   const layout = useLayout();
-  const [name, setLocalName] = useState(displayName);
+  // null until typed in, so a saved name that loads late still shows.
+  const [typed, setLocalName] = useState<string | null>(null);
+  const name = typed ?? displayName;
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -49,7 +52,12 @@ export default function Settings() {
         <T style={{ color: colors.text2, lineHeight: 20 }}>
           Reminders are scheduled on this device from each project&apos;s timeline and refresh whenever you open Classidy.
         </T>
-        <Button title="Notification settings" variant="outline" onPress={() => Linking.openSettings()} />
+        <Button
+          title="Notification settings"
+          variant="outline"
+          // Browsers have no settings page to open; the Alerts screen asks for permission there.
+          onPress={() => (Platform.OS === 'web' ? router.replace('/alerts') : void Linking.openSettings())}
+        />
       </View>
       <View style={{ backgroundColor: colors.white, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 10 }}>
         <T w="bold" style={{ fontSize: 15 }}>Privacy, terms &amp; support</T>

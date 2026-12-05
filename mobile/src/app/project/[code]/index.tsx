@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View, type ScrollViewInstance } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DayStrip } from '@/components/DayStrip';
 import { SideNav } from '@/components/Nav';
 import { GanttTimeline, ListTimeline } from '@/components/Timelines';
@@ -14,7 +14,7 @@ import { useLayout, useNow } from '@/lib/hooks';
 import { useLiveProject } from '@/lib/live';
 import { shareText } from '@/lib/share';
 import { colors, shadow } from '@/lib/theme';
-import { dayKey, hhmm, projectDays, relativeStart } from '@/lib/time';
+import { addDays, dayKey, hhmm, parseDay, projectDays, relativeStart } from '@/lib/time';
 import type { Activity } from '@/lib/types';
 
 type Tab = 'timeline' | 'members';
@@ -24,6 +24,7 @@ export default function ProjectScreen() {
   const code = normaliseCode(params.code ?? '');
   const { ready, bundles, memberIdFor, refresh, refreshing, leaveProject, deleteActivity, missing } = useClassidy();
   const layout = useLayout();
+  const insets = useSafeAreaInsets();
   const now = useNow();
   const bundle = bundles[code];
   const myId = memberIdFor(code);
@@ -71,7 +72,10 @@ export default function ProjectScreen() {
   const displayCode = formatCode(project.code);
   const today = dayKey(now);
   const selected = picked ?? (today >= project.startDate && today <= project.endDate ? today : project.startDate);
-  const dayActs = bundle.activities.filter((a) => dayKey(new Date(a.startsAt)) === selected);
+  // Every activity that touches the selected day, including ones carried over from the day before.
+  const dayStart = parseDay(selected).getTime();
+  const dayEnd = addDays(parseDay(selected), 1).getTime();
+  const dayActs = bundle.activities.filter((a) => Date.parse(a.startsAt) < dayEnd && Date.parse(a.endsAt) > dayStart);
   const isOwner = project.ownerId === myId;
 
   const copyCode = async () => {
@@ -147,7 +151,7 @@ export default function ProjectScreen() {
           </View>
           <AvatarStack people={bundle.members} size={wide ? 30 : 28} max={wide ? 5 : 3} />
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <Segmented
             options={[
               { key: 'timeline', label: 'Timeline' },
@@ -211,10 +215,10 @@ export default function ProjectScreen() {
       empty
     ) : wide ? (
       <View style={{ paddingTop: 0 }}>
-        <GanttTimeline activities={dayActs} members={members} now={now} day={selected} onActivityLongPress={onActivityLongPress} width={layout.kind === 'tablet-landscape' ? layout.width - 232 : layout.width} />
+        <GanttTimeline activities={dayActs} members={members} now={now} day={selected} onActivityLongPress={onActivityLongPress} width={layout.kind === 'tablet-landscape' ? layout.width - 233 : layout.width} />
       </View>
     ) : (
-      <View style={{ padding: 16, paddingBottom: 110 }} onLayout={(e) => (listTop.current = e.nativeEvent.layout.y)}>
+      <View style={{ padding: 16, paddingBottom: 110 + insets.bottom }} onLayout={(e) => (listTop.current = e.nativeEvent.layout.y)}>
         <ListTimeline
           activities={dayActs}
           members={members}
@@ -238,6 +242,15 @@ export default function ProjectScreen() {
     <>
       {header}
       {tab === 'timeline' && <DayStrip days={days} selected={selected} onSelect={setPicked} wide={wide} />}
+      {missing[code] && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.redSoft, paddingHorizontal: pad, paddingVertical: 10 }}>
+          <Icon name="alert-circle" size={16} color={colors.red} />
+          <T w="semibold" style={{ flex: 1, fontSize: 13, color: '#991B1B' }}>This project no longer exists. You are seeing a saved copy.</T>
+          <Pressable accessibilityRole="button" onPress={() => leaveProject(code).then(() => router.replace('/'))}>
+            <T w="bold" style={{ fontSize: 13, color: colors.red }}>Remove</T>
+          </Pressable>
+        </View>
+      )}
       <ScrollView
         ref={scroller}
         style={{ flex: 1 }}
@@ -272,7 +285,7 @@ export default function ProjectScreen() {
           style={({ pressed }) => ({
             position: 'absolute',
             right: 20,
-            bottom: 28,
+            bottom: 28 + insets.bottom,
             width: 60,
             height: 60,
             borderRadius: 18,

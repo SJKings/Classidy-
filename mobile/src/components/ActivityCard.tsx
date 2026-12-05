@@ -1,4 +1,4 @@
-import { Platform, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { colors, shadow } from '@/lib/theme';
 import { durationLabel, reminderShort } from '@/lib/time';
 import type { Activity, Member } from '@/lib/types';
@@ -26,12 +26,12 @@ export function ActivityCard({
   const sub = live ? 'rgba(255,255,255,0.88)' : colors.text2;
   return (
     <Pressable
-      // In a browser a click opens the options; there is no long press with a mouse.
-      onPress={Platform.OS === 'web' ? onLongPress : undefined}
+      // A tap (or click) opens the options too: the card shows a "more" icon.
+      onPress={onLongPress}
       onLongPress={onLongPress}
       accessibilityRole={onLongPress ? 'button' : undefined}
       accessibilityLabel={live ? `${a.title}, happening now` : undefined}
-      accessibilityHint={onLongPress ? (Platform.OS === 'web' ? 'Click for options' : 'Long press for options') : undefined}
+      accessibilityHint={onLongPress ? 'Opens options for this activity' : undefined}
       style={{
         flex: 1,
         minWidth: 0,

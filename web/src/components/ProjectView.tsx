@@ -118,20 +118,34 @@ export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: Pr
   const selected = picked ?? (today && today >= project.startDate && today <= project.endDate ? today : project.startDate);
 
   const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
-  const dayActs = activities.filter((a) => dayKey(new Date(a.startsAt)) === selected);
+  // Every activity that touches the selected day, including ones carried over from the day before.
+  const [sy, sm, sd] = selected.split("-").map(Number);
+  const dayStartMs = new Date(sy!, sm! - 1, sd!).getTime();
+  const dayEndMs = new Date(sy!, sm! - 1, sd! + 1).getTime();
+  const dayActs = activities.filter((a) => Date.parse(a.startsAt) < dayEndMs && Date.parse(a.endsAt) > dayStartMs);
+  const hasActs = dayActs.length > 0;
   const isToday = now && dayKey(now) === selected;
   const started = now && dayKey(now) > project.endDate ? "Finished" : now && dayKey(now) < project.startDate ? "Upcoming" : "In progress";
 
-  // Gantt geometry: whole hours that cover the day's activities, at least 08:00–18:00.
+  // Gantt geometry, as in the app: whole hours that cover the day's activities (at least 08:00–18:00),
+  // columns stretched to the space there is, and bars wide enough for their titles to read.
   const hourOf = (iso: string) => { const d = new Date(iso); return d.getHours() + d.getMinutes() / 60; };
-  const startH = Math.min(8, ...dayActs.map((a) => Math.floor(hourOf(a.startsAt))));
-  const endH = Math.max(18, ...dayActs.map((a) => Math.min(24, Math.ceil(hourOf(a.endsAt) || 24))));
-  const col = 90;
-  const rows: Activity[][] = [];
-  for (const a of dayActs) {
-    const row = rows.find((r) => Date.parse(r[r.length - 1].endsAt) <= Date.parse(a.startsAt));
-    if (row) row.push(a); else rows.push([a]);
-  }
+  const starts = dayActs.map((a) => (dayKey(new Date(a.startsAt)) === selected ? hourOf(a.startsAt) : 0));
+  const ends = dayActs.map((a) => (dayKey(new Date(a.endsAt)) === selected ? hourOf(a.endsAt) : 24));
+  const startH = Math.max(0, Math.min(8, ...starts.map(Math.floor)));
+  const endH = Math.min(24, Math.max(18, ...ends.map(Math.ceil)));
+  const [ganttW, setGanttW] = useState(0);
+  const col = Math.max(75, Math.floor(ganttW / (endH - startH)) || 90);
+  const BAR_MIN = 188;
+  const barW = (i: number) => Math.max(BAR_MIN, (ends[i]! - starts[i]!) * col - 6);
+  const rowEnds: number[] = [];
+  const rowOf = dayActs.map((_, i) => {
+    let r = rowEnds.findIndex((end) => end <= starts[i]! + 1e-6);
+    if (r === -1) r = rowEnds.push(0) - 1;
+    rowEnds[r] = Math.max(ends[i]!, starts[i]! + (BAR_MIN + 8) / col);
+    return r;
+  });
+  const gridW = Math.max((endH - startH) * col, ...dayActs.map((_, i) => (starts[i]! - startH) * col + 3 + barW(i)));
   const nowIndex = isToday ? dayActs.findIndex((a) => Date.parse(a.startsAt) > now!.getTime()) : -1;
   /** The activity happening right now gets the highlight blend, as in the app. */
   const isLive = (a: Activity) => !!nowMs && Date.parse(a.startsAt) <= nowMs && Date.parse(a.endsAt) > nowMs;
@@ -142,13 +156,23 @@ export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: Pr
   const listNowRef = useRef<HTMLDivElement>(null);
   const scrolledFor = useRef<string | null>(null);
   useEffect(() => {
+    const g = ganttRef.current;
+    if (!g) return;
+    const measure = () => setGanttW(g.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(g);
+    return () => ro.disconnect();
+  }, [hasActs]);
+  useEffect(() => {
     if (!isToday || scrolledFor.current === selected) return;
     scrolledFor.current = selected;
     const g = ganttRef.current;
     if (g && g.offsetParent !== null) g.scrollTo({ left: Math.max(0, (nowH - startH) * col - g.clientWidth / 3), behavior: "smooth" });
     const l = listNowRef.current;
-    if (l && l.offsetParent !== null) l.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [isToday, selected, nowH, startH]);
+    // Only when it's below the fold, so the project's name stays in view otherwise.
+    if (l && l.offsetParent !== null && l.getBoundingClientRect().bottom > window.innerHeight - 40) l.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [isToday, selected, nowH, startH, col]);
 
   return (
     <>
@@ -208,7 +232,7 @@ export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: Pr
               )}
             </div>
             <div className="gantt-wrap only-wide" ref={ganttRef}>
-              <div className="gantt" style={{ width: (endH - startH) * col, height: 52 + rows.length * 74 }}>
+              <div className="gantt" style={{ width: gridW, height: 52 + Math.max(rowEnds.length, 3) * 74 }}>
                 <div className="gantt-hours">
                   {Array.from({ length: endH - startH }, (_, k) => <span key={k} style={{ width: col }}>{String(startH + k).padStart(2, "0")}:00</span>)}
                 </div>
@@ -219,17 +243,11 @@ export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: Pr
                     <span className="gantt-now-label" style={{ left: (nowH - startH) * col }}>{TIME_S.format(now!)}</span>
                   </>
                 )}
-                {rows.flatMap((row, r) =>
-                  row.map((a) => {
-                    const s = hourOf(a.startsAt);
-                    const e = dayKey(new Date(a.endsAt)) === selected ? hourOf(a.endsAt) : endH;
-                    return (
-                      <div key={a.id} className={isLive(a) ? "act-card live" : "act-card"} style={{ left: (s - startH) * col + 3, width: Math.max(80, (e - s) * col - 6), top: 52 + r * 74 }}>
-                        <Card a={a} member={byId.get(a.authorId)} />
-                      </div>
-                    );
-                  }),
-                )}
+                {dayActs.map((a, i) => (
+                  <div key={a.id} className={isLive(a) ? "act-card live" : "act-card"} style={{ left: (starts[i]! - startH) * col + 3, width: barW(i), top: 52 + rowOf[i]! * 74 }}>
+                    <Card a={a} member={byId.get(a.authorId)} />
+                  </div>
+                ))}
               </div>
             </div>
           </>
