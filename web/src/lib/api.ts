@@ -92,6 +92,13 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD");
 const deviceKey = z.string().min(16).max(200);
 const pushToken = z.string().max(200).nullish();
 
+/** A browser's push subscription (PushSubscription.toJSON()). */
+export const subscriptionSchema = z.object({
+  endpoint: z.url().startsWith("https://").max(1000),
+  keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+});
+const webPush = subscriptionSchema.nullish();
+
 export const createProjectSchema = z
   .object({
     name: z.string().trim().min(1, "required").max(60, "too long"),
@@ -100,6 +107,7 @@ export const createProjectSchema = z
     displayName: name,
     deviceKey,
     pushToken,
+    webPush,
   })
   .refine((v) => v.endDate >= v.startDate, { message: "must be on or after startDate", path: ["endDate"] })
   .refine(
@@ -107,7 +115,7 @@ export const createProjectSchema = z
     { message: "a project can run for at most a year", path: ["endDate"] },
   );
 
-export const joinSchema = z.object({ displayName: name, deviceKey, pushToken });
+export const joinSchema = z.object({ displayName: name, deviceKey, pushToken, webPush });
 
 export const activitySchema = z
   .object({

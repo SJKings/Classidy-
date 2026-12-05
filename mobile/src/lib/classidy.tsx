@@ -4,6 +4,7 @@ import { AppState, Platform } from 'react-native';
 import { api, ApiError, normaliseCode } from './api';
 import { getPushToken, setupNotifications, syncReminders, ensurePermission } from './notifications';
 import * as storage from './storage';
+import { listenForPushedReminders, unlockSound, webPushSubscription, type WebPushSub } from './webAlerts';
 import type { Activity, JoinedProject, ProjectBundle } from './types';
 
 type NewActivity = Pick<Activity, 'title' | 'startsAt' | 'endsAt' | 'remindMinutes' | 'notifyAll' | 'color'>;
@@ -26,6 +27,8 @@ type Ctx = {
   addActivity: (code: string, input: NewActivity) => Promise<void>;
   deleteActivity: (code: string, id: string) => Promise<void>;
   memberIdFor: (code: string) => string | undefined;
+  /** Browser: subscribe to pushed reminders (after notifications are allowed) and tell every project. */
+  enableWebPush: () => Promise<void>;
 };
 
 const ClassidyContext = createContext<Ctx | null>(null);
@@ -51,6 +54,21 @@ export function ClassidyProvider({ children }: { children: ReactNode }) {
   const bundlesRef = useRef(bundles);
   const keyRef = useRef<string>('');
   const pushRef = useRef<string | null>(null);
+  const webPushRef = useRef<WebPushSub | null>(null);
+
+  const syncWebPush = useCallback(async () => {
+    if (Platform.OS !== 'web') return;
+    const sub = await webPushSubscription();
+    const changed = sub?.endpoint !== webPushRef.current?.endpoint;
+    webPushRef.current = sub;
+    const name = await storage.getDisplayName();
+    if (!sub || !changed || !name) return;
+    await Promise.allSettled(
+      joinedRef.current.map((p) =>
+        api.join(p.code, { displayName: name, deviceKey: keyRef.current, pushToken: pushRef.current, webPush: sub }),
+      ),
+    );
+  }, []);
 
   const persistJoined = useCallback(async (list: JoinedProject[]) => {
     joinedRef.current = list;
@@ -136,6 +154,12 @@ export function ClassidyProvider({ children }: { children: ReactNode }) {
       setReady(true);
       void refreshAll();
 
+      if (Platform.OS === 'web') {
+        unlockSound();
+        listenForPushedReminders();
+        void syncWebPush();
+      }
+
       // Register for pushes (new activities) once we can.
       pushRef.current = await getPushToken();
       if (pushRef.current && name) {
@@ -186,7 +210,7 @@ export function ClassidyProvider({ children }: { children: ReactNode }) {
       // Members' names live on the server too; update them everywhere.
       await Promise.allSettled(
         joinedRef.current.map((p) =>
-          api.join(p.code, { displayName: clean, deviceKey: keyRef.current, pushToken: pushRef.current }),
+          api.join(p.code, { displayName: clean, deviceKey: keyRef.current, pushToken: pushRef.current, webPush: webPushRef.current ?? undefined }),
         ),
       );
       void refreshAll();
@@ -219,8 +243,10 @@ export function ClassidyProvider({ children }: { children: ReactNode }) {
           displayName: who,
           deviceKey: keyRef.current,
           pushToken: pushRef.current,
+          webPush: webPushRef.current,
         });
         await remember(res.project.code, res.project.name, res.me.id);
+        void syncWebPush(); // browser: finishes push setup in the background
         await fetchOne(res.project.code).catch(() => undefined);
         await reschedule();
         return res.project.code;
@@ -230,10 +256,16 @@ export function ClassidyProvider({ children }: { children: ReactNode }) {
         await ensurePermission().catch(() => false);
         if (!pushRef.current) pushRef.current = await getPushToken();
         const bundle = await api.getProject(code); // 404s with a clear message for a wrong code
-        const res = await api.join(code, { displayName: who, deviceKey: keyRef.current, pushToken: pushRef.current });
+        const res = await api.join(code, {
+          displayName: who,
+          deviceKey: keyRef.current,
+          pushToken: pushRef.current,
+          webPush: webPushRef.current ?? undefined,
+        });
         await storage.setDisplayName(who);
         setDisplayName(who);
         await remember(code, bundle.project.name, res.me.id);
+        void syncWebPush(); // browser: finishes push setup in the background
         putBundle(bundle);
         await fetchOne(code).catch(() => undefined);
         await reschedule();
@@ -249,7 +281,9 @@ export function ClassidyProvider({ children }: { children: ReactNode }) {
         await storage.forgetBundle(code);
         await reschedule();
       },
+      enableWebPush: syncWebPush,
       addActivity: async (code, input) => {
+        if (Platform.OS === 'web' && !webPushRef.current) void syncWebPush();
         await api.addActivity(code, keyRef.current, input);
         await fetchOne(code);
         await reschedule();
@@ -260,7 +294,7 @@ export function ClassidyProvider({ children }: { children: ReactNode }) {
         await reschedule();
       },
     }),
-    [ready, displayName, joined, bundles, missing, refreshing, lastError, refreshAll, refresh, setName, remember, fetchOne, putBundle, persistJoined, reschedule],
+    [ready, displayName, joined, bundles, missing, refreshing, lastError, refreshAll, refresh, setName, remember, fetchOne, putBundle, persistJoined, reschedule, syncWebPush],
   );
 
   return <ClassidyContext.Provider value={value}>{children}</ClassidyContext.Provider>;

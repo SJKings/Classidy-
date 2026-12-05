@@ -14,7 +14,7 @@ import { hhmm, longDate, relativeStart } from '@/lib/time';
 
 /** Upcoming reminders across every project on this device. */
 export default function Alerts() {
-  const { joined, bundles, refreshing, refreshAll } = useClassidy();
+  const { joined, bundles, refreshing, refreshAll, enableWebPush } = useClassidy();
   const now = useNow();
   const layout = useLayout();
   const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined' | 'unsupported'>('undetermined');
@@ -57,7 +57,7 @@ export default function Alerts() {
           <T w="bold" style={{ fontSize: 15 }}>Turn on notifications</T>
           <T style={{ color: colors.text2 }}>
             {Platform.OS === 'web'
-              ? 'Classidy can remind you in this browser when activities are about to start, while Classidy is open in a tab.'
+              ? 'Allow notifications and Classidy reminds you in this browser when activities are about to start, even with the tab closed.'
               : 'Classidy needs permission to remind you when activities are about to start.'}
           </T>
           <Button
@@ -71,7 +71,10 @@ export default function Alerts() {
               }
               const ok = await ensurePermission();
               setPermission(ok ? 'granted' : 'denied');
-              if (ok) void refreshAll();
+              if (ok) {
+                void refreshAll();
+                void enableWebPush(); // browser: reminders arrive even with the tab closed
+              }
             }}
           />
         </View>
@@ -92,9 +95,9 @@ export default function Alerts() {
           />
         </View>
       )}
-      {Platform.OS !== 'web' && permission === 'granted' && (
+      {permission === 'granted' && (
         <Button
-          title={testSent ? 'Test reminder coming in 5 seconds' : 'Send a test reminder'}
+          title={testSent ? `Test reminder coming in ${Platform.OS === 'web' ? 'a moment' : '5 seconds'}` : 'Send a test reminder'}
           icon="bell"
           variant="outline"
           disabled={testSent}

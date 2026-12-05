@@ -15,6 +15,7 @@ export const POST = handle(async (req: Request) => {
     joinedAt: now,
     keyHash: hashKey(body.deviceKey),
     pushToken: body.pushToken ?? null,
+    webPush: body.webPush ?? null,
   };
 
   for (let attempt = 0; attempt < 5; attempt++) {

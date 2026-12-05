@@ -3,6 +3,7 @@ import { getStore } from "@/lib/store";
 import { activitySchema, handle, HttpError, json, loadProject, readBody, requireMember } from "@/lib/api";
 import { newId } from "@/lib/codes";
 import { sendPush } from "@/lib/push";
+import { queueReminder } from "@/lib/reminders";
 import type { Activity } from "@/lib/types";
 
 const MAX_ACTIVITIES = 1000;
@@ -31,6 +32,8 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/projects
     createdAt: new Date().toISOString(),
   };
   await store.putActivity(code, activity);
+  // Browser reminders (the phone app schedules its own on the device).
+  after(() => queueReminder(code, activity));
 
   if (activity.notifyAll) {
     after(async () => {

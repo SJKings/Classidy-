@@ -25,6 +25,8 @@ export interface Store {
   deleteActivity(code: string, id: string): Promise<void>;
   /** A number that goes up whenever the project's members or activities change. */
   getRevision(code: string): Promise<number>;
+  /** True the first time a key is claimed (within about two days), false after that. */
+  claimOnce(key: string): Promise<boolean>;
 }
 
 const k = {
@@ -92,6 +94,9 @@ class RedisStore implements Store {
   async getRevision(code: string) {
     return Number((await this.redis.get(k.rev(code))) ?? 0);
   }
+  async claimOnce(key: string) {
+    return (await this.redis.set(`cls:once:${key}`, 1, { nx: true, ex: 2 * 86400 })) === "OK";
+  }
   private async bump(code: string, project?: Project | null) {
     await this.redis.incr(k.rev(code));
     const p = project ?? (await this.getProject(code));
@@ -113,6 +118,7 @@ class PostgresStore implements Store {
         code text NOT NULL, id text NOT NULL, data jsonb NOT NULL, PRIMARY KEY (code, id))`;
       await this.sql`CREATE TABLE IF NOT EXISTS cls_activities (
         code text NOT NULL, id text NOT NULL, data jsonb NOT NULL, PRIMARY KEY (code, id))`;
+      await this.sql`CREATE TABLE IF NOT EXISTS cls_once (key text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())`;
     })().catch((e) => {
       this.ready = null;
       throw e;
@@ -178,6 +184,11 @@ class PostgresStore implements Store {
     const rows = await this.sql`SELECT rev FROM cls_projects WHERE code = ${code}`;
     return rows.length ? Number(rows[0].rev) : 0;
   }
+  async claimOnce(key: string) {
+    await this.init();
+    const rows = await this.sql`INSERT INTO cls_once (key) VALUES (${key}) ON CONFLICT (key) DO NOTHING RETURNING key`;
+    return rows.length === 1;
+  }
   private async bump(code: string) {
     await this.sql`UPDATE cls_projects SET rev = rev + 1 WHERE code = ${code}`;
   }
@@ -188,6 +199,7 @@ class PostgresStore implements Store {
    * database never keeps old projects for long.
    */
   private async purgeExpired() {
+    await this.sql`DELETE FROM cls_once WHERE at < now() - interval '2 days'`;
     const gone = await this.sql`DELETE FROM cls_projects WHERE expires_at < now() RETURNING code`;
     if (!gone.length) return;
     const codes = gone.map((r) => r.code as string);
@@ -247,6 +259,12 @@ class MemoryStore implements Store {
   }
   async getRevision(code: string) {
     return this.revs.get(code) ?? 0;
+  }
+  private once = new Set<string>();
+  async claimOnce(key: string) {
+    if (this.once.has(key)) return false;
+    this.once.add(key);
+    return true;
   }
 }
 

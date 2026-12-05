@@ -1,6 +1,8 @@
+import { after } from "next/server";
 import { getStore } from "@/lib/store";
 import { deviceKeyFrom, handle, HttpError, joinSchema, json, loadProject, publicMember, readBody } from "@/lib/api";
 import { hashKey, memberColor, newId } from "@/lib/codes";
+import { queueReminder } from "@/lib/reminders";
 import type { StoredMember } from "@/lib/types";
 
 const MAX_MEMBERS = 300;
@@ -16,8 +18,10 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/projects
 
   if (!existing && members.length >= MAX_MEMBERS) throw new HttpError(409, "This project is full");
 
+  // `webPush` left out keeps what the member had; null turns browser push off.
+  const webPush = body.webPush === undefined ? (existing?.webPush ?? null) : body.webPush;
   const me: StoredMember = existing
-    ? { ...existing, name: body.displayName, pushToken: body.pushToken ?? existing.pushToken ?? null }
+    ? { ...existing, name: body.displayName, pushToken: body.pushToken ?? existing.pushToken ?? null, webPush }
     : {
         id: newId(),
         name: body.displayName,
@@ -25,8 +29,19 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/projects
         joinedAt: new Date().toISOString(),
         keyHash,
         pushToken: body.pushToken ?? null,
+        webPush,
       };
-  await store.putMember(code, me);
+  const unchanged =
+    existing && existing.name === me.name && existing.pushToken === me.pushToken && existing.webPush?.endpoint === me.webPush?.endpoint;
+  // The app re-sends this on every start; only write (and wake everyone's screens) when something changed.
+  if (!unchanged) await store.putMember(code, me);
+
+  // A browser newly subscribed: queue its reminders for activities already on the timeline.
+  if (me.webPush && me.webPush.endpoint !== existing?.webPush?.endpoint) {
+    after(async () => {
+      for (const a of await store.getActivities(code)) await queueReminder(code, a);
+    });
+  }
   return json({ me: publicMember(me) }, existing ? 200 : 201);
 });
 

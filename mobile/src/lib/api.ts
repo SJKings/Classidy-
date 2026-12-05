@@ -1,6 +1,8 @@
 import { Platform } from 'react-native';
 import type { Activity, Member, Project, ProjectBundle } from './types';
 
+type WebPushSub = { endpoint: string; keys: { p256dh: string; auth: string } };
+
 /**
  * Where the Classidy API lives. The web app is served from classidy.site/app,
  * so in a browser on that site it talks to its own origin.
@@ -58,11 +60,12 @@ export const api = {
     displayName: string;
     deviceKey: string;
     pushToken?: string | null;
+    webPush?: WebPushSub | null;
   }) => request<{ project: Project; displayCode: string; me: Member }>('/projects', { method: 'POST', body: JSON.stringify(body) }),
 
   getProject: (code: string) => request<ProjectBundle>(`/projects/${normaliseCode(code)}`),
 
-  join: (code: string, body: { displayName: string; deviceKey: string; pushToken?: string | null }) =>
+  join: (code: string, body: { displayName: string; deviceKey: string; pushToken?: string | null; webPush?: WebPushSub | null }) =>
     request<{ me: Member }>(`/projects/${normaliseCode(code)}/members`, { method: 'POST', body: JSON.stringify(body) }),
 
   leave: (code: string, deviceKey: string) =>

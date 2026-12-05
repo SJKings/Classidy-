@@ -63,6 +63,18 @@ export default function RootLayout() {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     document.body.style.backgroundColor = colors.canvas;
     document.title = 'Classidy';
+    // Installable web app (needed for reminders on iPhone, which only allows them from the home screen).
+    const add = (tag: string, attrs: Record<string, string>) => {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      document.head.appendChild(el);
+    };
+    if (!document.querySelector('link[rel="manifest"]')) {
+      add('link', { rel: 'manifest', href: '/app/manifest.json' });
+      add('link', { rel: 'apple-touch-icon', href: '/app/icon-192.png' });
+      add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
+      add('meta', { name: 'apple-mobile-web-app-title', content: 'Classidy' });
+    }
   }, []);
 
   if (!loaded) return null;

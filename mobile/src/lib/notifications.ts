@@ -1,9 +1,9 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
-import { router } from 'expo-router';
 import { Platform } from 'react-native';
 import { hhmm } from './time';
+import { tabReminderDue, webTestReminder } from './webAlerts';
 import type { JoinedProject, ProjectBundle } from './types';
 
 /**
@@ -110,6 +110,7 @@ export async function allowRingOnTime(): Promise<boolean> {
 
 /** Shows a reminder a few seconds from now, so people can hear what one sounds like. */
 export async function sendTestReminder(): Promise<void> {
+  if (Platform.OS === 'web') return webTestReminder();
   await setupNotifications();
   await Notifications.scheduleNotificationAsync({
     content: {
@@ -151,14 +152,14 @@ function reminderTitle(title: string, minutes: number): string {
   return `${title} starts in ${minutes} min`;
 }
 
-// Browser reminders: timers that show a notification while Classidy is open in a tab.
+// Browser reminders while Classidy is open in a tab (push covers a closed tab; see webAlerts).
 const webTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const WEB_AHEAD_MS = 24 * 60 * 60_000; // timers are re-made on every sync (at least once a minute)
 
 function scheduleWeb(due: { at: number; content: Notifications.NotificationContentInput }[]) {
   for (const t of webTimers.values()) clearTimeout(t);
   webTimers.clear();
-  if (webPermission() !== 'granted') return;
+  // Even without notification permission, an open tab chimes and shows the reminder in the app.
   const now = Date.now();
   for (const d of due) {
     if (d.at - now > WEB_AHEAD_MS) continue;
@@ -168,16 +169,12 @@ function scheduleWeb(due: { at: number; content: Notifications.NotificationConte
       id,
       setTimeout(() => {
         webTimers.delete(id);
-        try {
-          const n = new Notification(d.content.title ?? 'Classidy reminder', { body: d.content.body ?? undefined, tag: id, icon: '/app/favicon.ico' });
-          n.onclick = () => {
-            globalThis.focus?.();
-            if (data.code) router.push({ pathname: '/project/[code]', params: { code: data.code } });
-            n.close();
-          };
-        } catch {
-          /* the browser refused to show it */
-        }
+        tabReminderDue({
+          title: d.content.title ?? 'Classidy reminder',
+          body: d.content.body ?? undefined,
+          tag: id,
+          url: `/app/project/${data.code}`,
+        });
       }, d.at - now),
     );
   }

@@ -18,7 +18,11 @@ export type Member = {
 export type StoredMember = Member & {
   keyHash: string;
   pushToken?: string | null;
+  /** Browser push subscription (Classidy on the web), for reminders with the tab closed. */
+  webPush?: WebPushSubscription | null;
 };
+
+export type WebPushSubscription = { endpoint: string; keys: { p256dh: string; auth: string } };
 
 export const REMINDER_OPTIONS = [0, 5, 15, 30, 60] as const;
 export type ReminderMinutes = (typeof REMINDER_OPTIONS)[number];
