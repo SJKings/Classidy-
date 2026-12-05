@@ -7,7 +7,7 @@ import { PLAY_URL, SiteFooter, SiteHeader } from "@/components/SiteChrome";
 const features = [
   { n: "01", fg: "#5B3FE0", bg: "#F1EDFF", t: "Start in seconds", d: "Name your project, set the dates it runs, and your timeline is ready to share." },
   { n: "02", fg: "#B45309", bg: "#FEF3C7", t: "One shared timeline", d: "Every member adds their own timed activities to the same day view, colour-coded and named." },
-  { n: "03", fg: "#B91C1C", bg: "#FDECEC", t: "Alerts when it’s time", d: "Pick a reminder — at start, 5, 15, 30 or 60 minutes before — and everyone in the project is notified." },
+  { n: "03", fg: "#B91C1C", bg: "#FDECEC", t: "Alerts when it’s time", d: "Pick a reminder (at start, or 5, 15, 30 or 60 minutes before) and everyone in the project is notified." },
   { n: "04", fg: "#15803D", bg: "#E8F7EE", t: "Share by code or QR", d: "A short code like K4P-29X travels anywhere: chat, email, a printed sign at the venue." },
   { n: "05", fg: "#6D28D9", bg: "#F1EAFE", t: "Day and week views", d: "Switch between a focused day and the full week, with a live line that shows where you are now." },
   { n: "06", fg: "#0E7490", bg: "#E0F5FA", t: "Phone and tablet", d: "Designed for phones and tablets, so everyone can follow along on any device." },
@@ -16,7 +16,7 @@ const features = [
 const faqs = [
   { q: "How do people join my project?", a: "Share the project code or QR from the project page. Anyone who enters it sees the timeline and can add activities." },
   { q: "Who gets the reminders?", a: "Everyone in the project, for every activity set to notify all members. You can also keep a reminder just for yourself." },
-  { q: "Can I remove an activity?", a: "Yes — the person who added it, or the person who started the project, can remove it." },
+  { q: "Can I remove an activity?", a: "Yes. The person who added it, or the person who started the project, can remove it." },
 ];
 
 export default function Home() {
@@ -30,7 +30,7 @@ export default function Home() {
               <h1>Plan the day together.<br /><span>Get nudged right on time.</span></h1>
               <p className="lede">
                 Classidy is a shared timeline for any project. Start one, share the code, and everyone adds their own
-                timed activities — with a reminder on every phone when each one comes up.
+                timed activities, with a reminder on every phone when each one comes up.
               </p>
               <div id="get" className="row">
                 <a href={PLAY_URL} className="btn btn-lg btn-dark">
@@ -97,7 +97,7 @@ export default function Home() {
             <div className="section-head">
               <span className="eyebrow">On tablets</span>
               <h2 className="h2">See the whole day at a glance</h2>
-              <p>On a tablet the timeline opens up — every person, every hour, and a live line showing where you are now.</p>
+              <p>On a tablet the timeline opens up: every person, every hour, and a live line showing where you are now.</p>
             </div>
             <TabletMock />
           </div>

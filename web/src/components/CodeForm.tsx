@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-/** "Have a code?" — opens the project's timeline on the web. */
+/** "Have a code?": opens the project's timeline on the web. */
 export function CodeForm() {
   const router = useRouter();
   const [code, setCode] = useState("");
