@@ -70,7 +70,7 @@ export function DialogHost() {
                     borderRadius: 12,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: primary ? colors.blue : danger ? colors.redSoft : quiet ? 'transparent' : colors.chip,
+                    backgroundColor: primary ? colors.primary : danger ? colors.redSoft : quiet ? 'transparent' : colors.chip,
                     borderWidth: quiet ? 1 : 0,
                     borderColor: colors.line,
                     opacity: pressed ? 0.75 : hovered ? 0.9 : 1,

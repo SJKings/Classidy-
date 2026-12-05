@@ -26,9 +26,9 @@ function NowLine({ labelWidth, onY }: { labelWidth: number; onY?: (y: number) =>
       style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 2 }}
       accessibilityLabel={`Now, ${hhmm(now)}`}
     >
-      <T w="extrabold" style={{ width: labelWidth, fontSize: 11, color: colors.red, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{hhmmss(now)}</T>
-      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.red }} />
-      <View style={{ flex: 1, height: 2, backgroundColor: colors.red }} />
+      <T w="bold" style={{ width: labelWidth, fontSize: 11, color: colors.accent, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{hhmmss(now)}</T>
+      <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 2, borderColor: colors.accent, backgroundColor: colors.white }} />
+      <View style={{ flex: 1, height: 1.5, backgroundColor: colors.accent }} />
     </View>
   );
 }
@@ -44,10 +44,15 @@ export function ListTimeline({ activities, members, now, day, onActivityLongPres
         <Fragment key={a.id}>
           {i === nowIndex && <NowLine labelWidth={56} onY={onNowY} />}
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <T w="bold" style={{ width: 56, paddingTop: 12, fontSize: 12, color: colors.muted, textAlign: 'right' }}>
+            <T w="semibold" style={{ width: 56, paddingTop: 13, fontSize: 12, color: colors.muted, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
               {hhmm(new Date(a.startsAt))}
             </T>
-            <ActivityCard activity={a} member={members.get(a.authorId)} onLongPress={onActivityLongPress && (() => onActivityLongPress(a))} />
+            <ActivityCard
+              activity={a}
+              member={members.get(a.authorId)}
+              live={isToday && Date.parse(a.startsAt) <= now.getTime() && Date.parse(a.endsAt) > now.getTime()}
+              onLongPress={onActivityLongPress && (() => onActivityLongPress(a))}
+            />
           </View>
         </Fragment>
       ))}
@@ -66,12 +71,12 @@ function GanttNow({ startH, endH, col }: { startH: number; endH: number; col: nu
   const x = (h - startH) * col;
   return (
     <>
-      <View style={{ position: 'absolute', top: 40, bottom: 0, left: x, width: 2, backgroundColor: colors.red, zIndex: 1 }} />
+      <View style={{ position: 'absolute', top: 40, bottom: 0, left: x, width: 1.5, backgroundColor: colors.accent, zIndex: 1 }} />
       <View
         accessibilityLabel={`Now, ${hhmm(now)}`}
-        style={{ position: 'absolute', top: 9, left: x - 31, width: 64, alignItems: 'center', backgroundColor: colors.red, borderRadius: 6, paddingVertical: 3, zIndex: 1 }}
+        style={{ position: 'absolute', top: 9, left: x - 31, width: 64, alignItems: 'center', backgroundColor: colors.accent, borderRadius: 6, paddingVertical: 3, zIndex: 4 }}
       >
-        <T w="extrabold" style={{ color: colors.white, fontSize: 11, fontVariant: ['tabular-nums'] }}>{hhmmss(now)}</T>
+        <T w="bold" style={{ color: colors.white, fontSize: 11, fontVariant: ['tabular-nums'] }}>{hhmmss(now)}</T>
       </View>
     </>
   );
@@ -87,12 +92,15 @@ export function GanttTimeline({ activities, members, now, day, onActivityLongPre
   // Stretch hour columns to fill the screen; scroll sideways when they can't fit.
   const col = Math.max(minCol, Math.floor((width - 48) / hours));
 
-  // Greedy row packing: put each activity on the first row that is free by its start.
+  // Bars are at least BAR_MIN wide so their titles read; pack rows by that drawn width,
+  // putting each activity on the first row that is free where its bar begins.
+  const BAR_MIN = 188;
+  const drawnEnd = activities.map((_, i) => Math.max(ends[i]!, starts[i]! + (BAR_MIN + 8) / col));
   const rows: number[] = [];
   const rowOf = activities.map((_, i) => {
-    let r = rows.findIndex((end) => end <= starts[i] + 1e-6);
+    let r = rows.findIndex((end) => end <= starts[i]! + 1e-6);
     if (r === -1) r = rows.push(0) - 1;
-    rows[r] = ends[i];
+    rows[r] = drawnEnd[i]!;
     return r;
   });
   const rowH = 74;
@@ -103,7 +111,8 @@ export function GanttTimeline({ activities, members, now, day, onActivityLongPre
   // Bring the red line into view when the day opens (about a third in from the left).
   // Only on open or day change, so it never fights someone scrolling by hand.
   const scroller = useRef<ScrollViewInstance>(null);
-  const contentW = hours * col + 48;
+  const gridW = Math.max(hours * col, ...activities.map((_, i) => (starts[i]! - startH) * col + 3 + Math.max(BAR_MIN, (ends[i]! - starts[i]!) * col - 6)));
+  const contentW = gridW + 48;
   useEffect(() => {
     if (!isToday || contentW <= width) return;
     const x = (hourOf(new Date()) - startH) * col + 24 - width / 3;
@@ -114,17 +123,18 @@ export function GanttTimeline({ activities, members, now, day, onActivityLongPre
 
   return (
     <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24 }}>
-      <View style={{ width: hours * col, height }}>
+      <View style={{ width: gridW, height }}>
+        {/* Every other hour is a faint stripe, like the weekend columns in the reference. */}
+        {Array.from({ length: hours }, (_, k) => (
+          <View key={`s${k}`} style={{ position: 'absolute', top: 40, bottom: 0, left: k * col, width: col, backgroundColor: k % 2 ? colors.stripe : 'transparent', borderLeftWidth: 1, borderColor: '#F0F1F4' }} />
+        ))}
         <View style={{ height: 40, flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.line }}>
           {Array.from({ length: hours }, (_, k) => (
-            <View key={k} style={{ width: col, justifyContent: 'center', paddingLeft: 6 }}>
-              <T w="bold" style={{ fontSize: 12, color: colors.muted }}>{String(startH + k).padStart(2, '0')}:00</T>
+            <View key={k} style={{ width: col, justifyContent: 'center', paddingLeft: 8 }}>
+              <T w="semibold" style={{ fontSize: 12, color: colors.muted, fontVariant: ['tabular-nums'] }}>{String(startH + k).padStart(2, '0')}:00</T>
             </View>
           ))}
         </View>
-        {Array.from({ length: hours }, (_, k) => (
-          <View key={k} style={{ position: 'absolute', top: 40, bottom: 0, left: k * col, borderLeftWidth: 1, borderStyle: 'dashed', borderColor: '#E2E8F0' }} />
-        ))}
         {isToday && <GanttNow startH={startH} endH={endH} col={col} />}
         {activities.map((a, i) => (
           <View
@@ -132,13 +142,20 @@ export function GanttTimeline({ activities, members, now, day, onActivityLongPre
             style={{
               position: 'absolute',
               left: (starts[i] - startH) * col + 3,
-              width: Math.max(96, (ends[i] - starts[i]) * col - 6),
+              width: Math.max(BAR_MIN, (ends[i]! - starts[i]!) * col - 6),
+              zIndex: 3,
               top: top + rowOf[i] * rowH,
               height: 62,
               flexDirection: 'row',
             }}
           >
-            <ActivityCard compact activity={a} member={members.get(a.authorId)} onLongPress={onActivityLongPress && (() => onActivityLongPress(a))} />
+            <ActivityCard
+              compact
+              activity={a}
+              member={members.get(a.authorId)}
+              live={isToday && Date.parse(a.startsAt) <= now.getTime() && Date.parse(a.endsAt) > now.getTime()}
+              onLongPress={onActivityLongPress && (() => onActivityLongPress(a))}
+            />
           </View>
         ))}
       </View>

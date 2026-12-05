@@ -13,8 +13,8 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { colors, fonts } from '@/lib/theme';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { colors, fonts, GRADIENT } from '@/lib/theme';
 import { initials } from '@/lib/time';
 
 export type IconName = ComponentProps<typeof Feather>['name'];
@@ -36,6 +36,58 @@ export function LogoMark({ size = 34, inverted = false }: { size?: number; inver
       <Path d="M16 12v4.2l2.6 1.6" fill="none" stroke={fg} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
       <Circle cx="23.5" cy="16" r="2" fill="#FBBF24" />
     </Svg>
+  );
+}
+
+/** The highlight blend, drawn behind a card's content (fills its parent; give the parent overflow hidden). */
+export function GradientFill({ id = 'g', radius = 0 }: { id?: string; radius?: number }) {
+  return (
+    <Svg style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" accessibilityElementsHidden importantForAccessibility="no">
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0.35">
+          {GRADIENT.map((c, i) => (
+            <Stop key={c} offset={i / (GRADIENT.length - 1)} stopColor={c} />
+          ))}
+        </LinearGradient>
+      </Defs>
+      <Rect width="100%" height="100%" rx={radius} fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
+/** Two or three options in a grey track, like Day / Week / Month in the reference. */
+export function Segmented<K extends string>({ options, value, onChange }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void }) {
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignSelf: 'flex-start', backgroundColor: colors.chip, borderRadius: 10, padding: 3, gap: 2 }}>
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable
+            key={o.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.key)}
+            style={{
+              height: 32,
+              paddingHorizontal: 14,
+              borderRadius: 8,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              backgroundColor: on ? colors.white : 'transparent',
+              ...(on ? { shadowColor: '#16181D', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 } : null),
+            }}
+          >
+            <T w={on ? 'bold' : 'semibold'} style={{ fontSize: 13, color: on ? colors.ink : colors.muted }}>{o.label}</T>
+            {o.count !== undefined && (
+              <View style={{ backgroundColor: on ? colors.accentSoft : colors.white, borderRadius: 5, paddingHorizontal: 5, paddingVertical: 1 }}>
+                <T w="bold" style={{ fontSize: 11, color: on ? colors.accent : colors.muted }}>{o.count}</T>
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -108,7 +160,7 @@ export function IconButton({
         {
           width: size,
           height: size,
-          borderRadius: 14,
+          borderRadius: 12,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: bordered ? colors.white : 'transparent',
@@ -119,9 +171,9 @@ export function IconButton({
         style,
       ]}
     >
-      <Icon name={icon} size={20} color={color} />
+      <Icon name={icon} size={19} color={color} />
       {badge && (
-        <View style={{ position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: '#EF4444', borderWidth: 2, borderColor: colors.white }} />
+        <View style={{ position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.red, borderWidth: 2, borderColor: colors.white }} />
       )}
     </Pressable>
   );
@@ -142,7 +194,7 @@ export function Button({
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const bg = variant === 'primary' ? colors.blue : colors.white;
+  const bg = variant === 'primary' ? colors.primary : colors.white;
   const fg = variant === 'primary' ? colors.white : variant === 'danger' ? colors.red : colors.ink;
   return (
     <Pressable
@@ -151,8 +203,8 @@ export function Button({
       {...rest}
       style={({ pressed }) => [
         {
-          height: 56,
-          borderRadius: 16,
+          height: 52,
+          borderRadius: 12,
           backgroundColor: bg,
           borderWidth: variant === 'primary' ? 0 : 1,
           borderColor: variant === 'danger' ? '#FCA5A5' : colors.field,
@@ -166,14 +218,14 @@ export function Button({
       ]}
     >
       {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={18} color={fg} /> : null}
-      <T w="bold" style={{ color: fg, fontSize: 16 }}>{title}</T>
+      <T w="bold" style={{ color: fg, fontSize: 15 }}>{title}</T>
     </Pressable>
   );
 }
 
 export function Label({ children, nativeID }: { children: ReactNode; nativeID?: string }) {
   return (
-    <T w="bold" nativeID={nativeID} style={{ fontSize: 13, color: colors.text3 }}>
+    <T w="semibold" nativeID={nativeID} style={{ fontSize: 13, color: colors.text2 }}>
       {children}
     </T>
   );
@@ -193,14 +245,14 @@ export function Field({
       <TextInput
         accessibilityLabelledBy={id}
         accessibilityLabel={label}
-        placeholderTextColor="#94A3B8"
+        placeholderTextColor="#A4A8B5"
         {...rest}
         style={[
           {
-            height: 52,
-            borderRadius: 14,
+            height: 50,
+            borderRadius: 12,
             borderWidth: focused ? 2 : 1,
-            borderColor: focused ? colors.blue : colors.field,
+            borderColor: focused ? colors.accent : colors.field,
             backgroundColor: colors.white,
             paddingHorizontal: 16,
             fontFamily: fonts.semibold,
@@ -215,29 +267,35 @@ export function Field({
   );
 }
 
-export function Pill({ text, tone = 'green' }: { text: string; tone?: 'green' | 'blue' | 'grey' }) {
+export function Pill({ text, tone = 'green' }: { text: string; tone?: 'green' | 'blue' | 'grey' | 'violet' }) {
   const map = {
     green: [colors.green, colors.greenSoft],
     blue: [colors.blueDark, colors.blueSoft],
     grey: [colors.text2, colors.chip],
+    violet: [colors.accent, colors.accentSoft],
   } as const;
   const [fg, bg] = map[tone];
   return (
-    <View style={{ backgroundColor: bg, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: bg, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: fg }} />
       <T w="bold" style={{ color: fg, fontSize: 11 }}>{text}</T>
     </View>
   );
 }
 
 export function Chip({ icon, text, tone = 'grey', small }: { icon: IconName; text: string; tone?: 'grey' | 'blue'; small?: boolean }) {
-  const fg = tone === 'blue' ? colors.blueDark : colors.text2;
-  const bg = tone === 'blue' ? colors.blueSoft : colors.chip;
+  const fg = tone === 'blue' ? colors.accent : colors.text2;
+  const bg = tone === 'blue' ? colors.accentSoft : colors.chip;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: bg, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3 }}>
       <Icon name={icon} size={small ? 10 : 12} color={fg} />
       <T w="bold" style={{ color: fg, fontSize: small ? 10 : 11 }}>{text}</T>
     </View>
   );
+}
+
+export function statusTone(status: string): 'green' | 'violet' | 'grey' {
+  return status === 'In progress' ? 'green' : status === 'Upcoming' ? 'violet' : 'grey';
 }
 
 export function statusFor(startDate: string, endDate: string, today: string): string {

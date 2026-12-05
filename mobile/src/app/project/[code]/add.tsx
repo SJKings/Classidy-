@@ -126,7 +126,7 @@ export default function AddActivity() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
                     onPress={() => setRemind(r.minutes)}
-                    style={{ height: 40, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center', borderWidth: on ? 2 : 1, borderColor: on ? colors.blue : colors.field, backgroundColor: on ? colors.blueSoft : colors.white }}
+                    style={{ height: 40, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center', borderWidth: on ? 2 : 1, borderColor: on ? colors.ink : colors.field, backgroundColor: on ? colors.chip : colors.white }}
                   >
                     <T w="bold" style={{ fontSize: 13, color: on ? colors.blueDark : colors.text3 }}>{r.label}</T>
                   </Pressable>
@@ -155,7 +155,7 @@ export default function AddActivity() {
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, backgroundColor: colors.bg, borderRadius: 14 }}>
-            <Icon name="users" size={20} color={colors.blue} />
+            <Icon name="users" size={20} color={colors.accent} />
             <View style={{ flex: 1 }}>
               <T w="bold" style={{ fontSize: 14 }}>Notify all {others > 0 ? `${others + 1} members` : 'members'}</T>
               <T style={{ fontSize: 11, color: colors.muted }}>{notifyAll ? 'Everyone gets the alert, not just you' : 'Only you get the alert'}</T>
@@ -164,7 +164,7 @@ export default function AddActivity() {
               accessibilityLabel="Notify all members"
               value={notifyAll}
               onValueChange={setNotifyAll}
-              trackColor={{ true: colors.blue, false: '#94A3B8' }}
+              trackColor={{ true: colors.accent, false: colors.field }}
               thumbColor={colors.white}
             />
           </View>

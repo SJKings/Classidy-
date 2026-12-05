@@ -11,7 +11,7 @@ import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ClassidyProvider } from '@/lib/classidy';
 import { DialogHost } from '@/lib/dialog';
@@ -50,6 +50,9 @@ export default function RootLayout() {
     PlusJakartaSans_800ExtraBold,
   });
   useNotificationTaps();
+  const win = useWindowDimensions();
+  // A roomy browser window shows the app as a floating panel on a grey page, like the reference dashboard.
+  const floating = Platform.OS === 'web' && win.width >= 1060 && win.height >= 640;
 
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();
@@ -58,7 +61,7 @@ export default function RootLayout() {
   // Browser: the page around the centred app.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    document.body.style.backgroundColor = '#E9EEF6';
+    document.body.style.backgroundColor = colors.canvas;
     document.title = 'Classidy';
   }, []);
 
@@ -69,10 +72,24 @@ export default function RootLayout() {
       <ClassidyProvider>
         <StatusBar style="dark" />
         {/* In a wide browser window the app is a 10" tablet screen, centred. */}
+        <View style={Platform.OS === 'web' ? { flex: 1, padding: floating ? 20 : 0, backgroundColor: colors.canvas } : { flex: 1 }}>
         <View
           style={
             Platform.OS === 'web'
-              ? { flex: 1, width: '100%', maxWidth: WEB_MAX_WIDTH, alignSelf: 'center', overflow: 'hidden', borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.line }
+              ? {
+                  flex: 1,
+                  width: '100%',
+                  maxWidth: WEB_MAX_WIDTH,
+                  alignSelf: 'center',
+                  overflow: 'hidden',
+                  backgroundColor: colors.bg,
+                  borderRadius: floating ? 20 : 0,
+                  borderWidth: floating ? 1 : 0,
+                  borderLeftWidth: 1,
+                  borderRightWidth: 1,
+                  borderColor: colors.line,
+                  ...(floating ? { shadowColor: '#16181D', shadowOpacity: 0.08, shadowRadius: 30, shadowOffset: { width: 0, height: 12 } } : null),
+                }
               : { flex: 1 }
           }
         >
@@ -82,6 +99,7 @@ export default function RootLayout() {
             <Stack.Screen name="settings" options={{ animation: 'none' }} />
             <Stack.Screen name="project/[code]/add" options={{ presentation: 'transparentModal', animation: 'slide_from_bottom' }} />
           </Stack>
+        </View>
         </View>
         <DialogHost />
       </ClassidyProvider>

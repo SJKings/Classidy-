@@ -1,23 +1,44 @@
 export const colors = {
+  /** Brand blue: the logo, links and small accents. */
   blue: '#2563EB',
   blueDark: '#1D4ED8',
-  blueSoft: '#EAF1FF',
-  blueBorder: '#93B4F8',
-  ink: '#0F172A',
-  text2: '#475569',
-  text3: '#334155',
-  muted: '#64748B',
-  line: '#E5E9F0',
-  field: '#CBD5E1',
-  bg: '#F6F8FC',
+  blueSoft: '#EEF2FF',
+  blueBorder: '#C7D2FE',
+  /** Main actions are near-black, like the reference dashboard's "Create task". */
+  primary: '#16181D',
+  /** The "now" line and today marker. */
+  accent: '#7C5CFC',
+  accentSoft: '#F1EDFF',
+  ink: '#16181D',
+  text2: '#5B6170',
+  text3: '#3A3F4B',
+  muted: '#8B90A0',
+  line: '#ECEDF2',
+  field: '#E1E3E9',
+  bg: '#F6F6F9',
+  /** The page behind the floating app panel in a browser. */
+  canvas: '#E9EAEF',
+  stripe: '#FAFAFC',
   white: '#FFFFFF',
-  red: '#DC2626',
-  redSoft: '#FDECEC',
-  green: '#15803D',
-  greenSoft: '#E8F7EE',
-  chip: '#F1F5F9',
-  scrim: 'rgba(15,23,42,0.45)',
+  red: '#E5484D',
+  redSoft: '#FDEEEE',
+  green: '#16A34A',
+  greenSoft: '#EAF7EF',
+  chip: '#F2F3F6',
+  scrim: 'rgba(22,24,29,0.40)',
 };
+
+/** The soft blue, violet, pink and peach blend used on highlighted cards. */
+export const GRADIENT = ['#5B7CFA', '#9C8CFB', '#E9A6D2', '#F7C38E'] as const;
+
+/** Soft card shadow (a hairline elevation on Android). */
+export const shadow = {
+  shadowColor: '#16181D',
+  shadowOpacity: 0.06,
+  shadowRadius: 14,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 1,
+} as const;
 
 export const fonts = {
   regular: 'PlusJakartaSans_400Regular',

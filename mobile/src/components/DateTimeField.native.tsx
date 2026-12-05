@@ -50,7 +50,7 @@ export function DateTimeField({
             onChange={handle}
             minimumDate={minimumDate}
             maximumDate={maximumDate}
-            accentColor={colors.blue}
+            accentColor={colors.accent}
           />
         </View>
       ) : Platform.OS === 'android' ? (

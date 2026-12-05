@@ -60,7 +60,7 @@ export function DateTimeField({
           fontFamily: fonts.semibold,
           fontSize: 15,
           color: colors.ink,
-          accentColor: colors.blue,
+          accentColor: colors.accent,
           outline: 'none',
         },
       })}

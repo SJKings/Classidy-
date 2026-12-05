@@ -6,14 +6,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DayStrip } from '@/components/DayStrip';
 import { SideNav } from '@/components/Nav';
 import { GanttTimeline, ListTimeline } from '@/components/Timelines';
-import { Avatar, AvatarStack, Button, Icon, IconButton, Pill, statusFor, T } from '@/components/ui';
+import { Avatar, AvatarStack, Button, GradientFill, Icon, IconButton, Pill, Segmented, statusFor, statusTone, T } from '@/components/ui';
 import { API_URL, formatCode, normaliseCode } from '@/lib/api';
 import { useClassidy } from '@/lib/classidy';
 import { showDialog } from '@/lib/dialog';
 import { useLayout, useNow } from '@/lib/hooks';
 import { useLiveProject } from '@/lib/live';
 import { shareText } from '@/lib/share';
-import { colors } from '@/lib/theme';
+import { colors, shadow } from '@/lib/theme';
 import { dayKey, hhmm, projectDays, relativeStart } from '@/lib/time';
 import type { Activity } from '@/lib/types';
 
@@ -61,7 +61,7 @@ export default function ProjectScreen() {
             <Button title="Remove from my list" variant="danger" onPress={() => leaveProject(code).then(() => router.replace('/'))} style={{ alignSelf: 'stretch' }} />
           </>
         ) : (
-          <ActivityIndicator color={colors.blue} />
+          <ActivityIndicator color={colors.accent} />
         )}
       </SafeAreaView>
     );
@@ -111,62 +111,76 @@ export default function ProjectScreen() {
   const wide = layout.tablet;
   const pad = wide ? 24 : 16;
 
+  const status = statusFor(project.startDate, project.endDate, today);
   const header = (
-    <View style={{ backgroundColor: colors.white, borderBottomWidth: 1, borderColor: colors.line, paddingHorizontal: pad, paddingTop: 6, gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <IconButton icon="chevron-left" label="Back to projects" bordered={false} style={{ marginLeft: -10 }} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-        <T w="semibold" style={{ fontSize: 13, color: colors.muted }}>
-          Projects / <T w="semibold" style={{ fontSize: 13 }}>Details</T>
-        </T>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {wide && <Button title="Add activity" icon="plus" onPress={addActivity} style={{ height: 44, paddingHorizontal: 16, borderRadius: 12 }} />}
-          <IconButton icon="more-vertical" label="More options" bordered={false} style={{ marginRight: -10 }} onPress={openMenu} />
+    <View style={{ backgroundColor: colors.white, borderBottomWidth: tab === 'timeline' ? 0 : 1, borderColor: colors.line }}>
+      {/* Top bar: back, breadcrumb, actions. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: pad, paddingVertical: 6, borderBottomWidth: 1, borderColor: colors.line }}>
+        <IconButton icon="arrow-left" label="Back to projects" bordered={false} size={40} style={{ marginLeft: -8 }} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Icon name="folder" size={14} color={colors.muted} />
+          <T w="semibold" numberOfLines={1} style={{ fontSize: 13, color: colors.muted, flexShrink: 1 }}>Projects</T>
+          <Icon name="chevron-right" size={14} color={colors.field} />
+          <T w="semibold" numberOfLines={1} style={{ fontSize: 13, flexShrink: 1 }}>{tab === 'timeline' ? 'Timeline' : 'Members'}</T>
         </View>
+        {wide && (
+          <Pressable accessibilityRole="button" onPress={shareCode} style={{ height: 36, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="share-2" size={15} color={colors.text2} />
+            <T w="semibold" style={{ fontSize: 13, color: colors.text2 }}>Share</T>
+          </Pressable>
+        )}
+        {wide && <Button title="Add activity" icon="plus" onPress={addActivity} style={{ height: 38, paddingHorizontal: 14, borderRadius: 10 }} />}
+        <IconButton icon="more-horizontal" label="More options" bordered={false} size={40} style={{ marginRight: -8 }} onPress={openMenu} />
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <T w="extrabold" accessibilityRole="header" style={{ fontSize: wide ? 28 : 22, letterSpacing: -0.4 }}>{project.name}</T>
-        <Pill text={statusFor(project.startDate, project.endDate, today)} />
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <AvatarStack people={bundle.members} size={wide ? 36 : 32} max={wide ? 5 : 4} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Copy project code ${displayCode}`}
-          onPress={copyCode}
-          onLongPress={shareCode}
-          style={{ height: 40, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.blueBorder, backgroundColor: colors.blueSoft, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}
-        >
-          <T w="extrabold" style={{ color: colors.blueDark, fontSize: 13, letterSpacing: 1 }}>{wide ? `Code ${displayCode}` : displayCode}</T>
-          <Icon name={copied ? 'check' : 'copy'} size={14} color={colors.blueDark} />
-        </Pressable>
-      </View>
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 24 }}>
-        {(['timeline', 'members'] as Tab[]).map((t) => {
-          const on = tab === t;
-          return (
-            <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(t)} style={{ paddingTop: 10, paddingBottom: on ? 10 : 12, borderBottomWidth: on ? 2 : 0, borderColor: colors.blue, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-              <T w={on ? 'bold' : 'semibold'} style={{ fontSize: 14, color: on ? colors.blue : colors.muted }}>{t === 'timeline' ? 'Timeline' : 'Members'}</T>
-              {t === 'members' && (
-                <View style={{ backgroundColor: '#F1EAFE', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 }}>
-                  <T w="bold" style={{ fontSize: 11, color: '#6D28D9' }}>{bundle.members.length}</T>
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
+
+      {/* Title block, like "Timeline" with its description in the reference. */}
+      <View style={{ paddingHorizontal: pad, paddingTop: wide ? 18 : 14, paddingBottom: 12, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <T w="extrabold" accessibilityRole="header" style={{ fontSize: wide ? 24 : 21, letterSpacing: -0.5, flexShrink: 1 }}>{project.name}</T>
+              <Pill text={status} tone={statusTone(status)} />
+            </View>
+            <T style={{ fontSize: 13, color: colors.text2 }}>
+              {bundle.activities.length} activit{bundle.activities.length === 1 ? 'y' : 'ies'} · {bundle.members.length} member{bundle.members.length === 1 ? '' : 's'}
+            </T>
+          </View>
+          <AvatarStack people={bundle.members} size={wide ? 30 : 28} max={wide ? 5 : 3} />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Segmented
+            options={[
+              { key: 'timeline', label: 'Timeline' },
+              { key: 'members', label: 'Members', count: bundle.members.length },
+            ]}
+            value={tab}
+            onChange={(t) => setTab(t as Tab)}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Copy project code ${displayCode}`}
+            onPress={copyCode}
+            onLongPress={shareCode}
+            style={{ height: 36, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.field, backgroundColor: colors.white, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+          >
+            <T w="bold" style={{ color: colors.ink, fontSize: 13, letterSpacing: 1 }}>{wide ? `Code ${displayCode}` : displayCode}</T>
+            <Icon name={copied ? 'check' : 'copy'} size={14} color={copied ? colors.green : colors.muted} />
+          </Pressable>
+        </View>
       </View>
     </View>
   );
 
   const shareBanner = showShare && (
-    <View style={{ margin: pad, marginBottom: 0, padding: 14, borderRadius: 16, backgroundColor: colors.blue, gap: 10 }}>
+    <View style={{ margin: pad, marginBottom: 0, padding: 16, borderRadius: 16, overflow: 'hidden', backgroundColor: '#7F86FA', gap: 10 }}>
+      <GradientFill id="share-banner" />
       <T w="extrabold" style={{ color: colors.white, fontSize: 16 }}>Your project is ready</T>
-      <T style={{ color: '#DCE7FF', fontSize: 14 }}>Share the code {displayCode} so others can add their activities.</T>
+      <T style={{ color: 'rgba(255,255,255,0.92)', fontSize: 14 }}>Share the code {displayCode} so others can add their activities.</T>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Pressable accessibilityRole="button" onPress={shareCode} style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
-          <T w="bold" style={{ color: colors.blueDark }}>Share code</T>
+        <Pressable accessibilityRole="button" onPress={shareCode} style={{ flex: 1, height: 42, borderRadius: 10, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+          <T w="bold" style={{ color: colors.ink }}>Share code</T>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => setShowShare(false)} style={{ height: 44, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)', alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" onPress={() => setShowShare(false)} style={{ height: 42, paddingHorizontal: 16, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' }}>
           <T w="bold" style={{ color: colors.white }}>Later</T>
         </Pressable>
       </View>
@@ -175,7 +189,7 @@ export default function ProjectScreen() {
 
   const empty = (
     <View style={{ alignItems: 'center', padding: 32, gap: 8 }}>
-      <Icon name="clock" size={28} color={colors.blue} />
+      <Icon name="clock" size={26} color={colors.accent} />
       <T w="bold" style={{ fontSize: 16 }}>Nothing on this day yet</T>
       <T style={{ color: colors.text2, textAlign: 'center' }}>Add an activity and everyone gets a reminder when it&apos;s time.</T>
     </View>
@@ -185,10 +199,10 @@ export default function ProjectScreen() {
     tab === 'members' ? (
       <View style={{ padding: pad, gap: 10 }}>
         {bundle.members.map((m) => (
-          <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 12 }}>
+          <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 12, ...shadow }}>
             <Avatar name={m.name} color={m.color} size={36} ring={false} />
             <T w="bold" style={{ flex: 1, fontSize: 15 }}>{m.name}</T>
-            {m.id === project.ownerId && <Pill text="Started it" tone="blue" />}
+            {m.id === project.ownerId && <Pill text="Started it" tone="violet" />}
             {m.id === myId && <Pill text="You" tone="grey" />}
           </View>
         ))}
@@ -227,7 +241,7 @@ export default function ProjectScreen() {
       <ScrollView
         ref={scroller}
         style={{ flex: 1 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh(code)} tintColor={colors.blue} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh(code)} tintColor={colors.accent} />}
       >
         {shareBanner}
         {timeline}
@@ -237,7 +251,7 @@ export default function ProjectScreen() {
           <T w="extrabold" accessibilityRole="header" style={{ fontSize: 16 }}>Up next · reminders</T>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             {upNext.map((a, i) => (
-              <View key={a.id} style={{ flex: 1, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View key={a.id} style={{ flex: 1, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, ...shadow }}>
                 <View style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: i === 0 ? colors.redSoft : colors.greenSoft }}>
                   <Icon name={i === 0 ? 'bell' : 'clock'} size={20} color={i === 0 ? colors.red : colors.green} />
                 </View>
@@ -261,13 +275,13 @@ export default function ProjectScreen() {
             bottom: 28,
             width: 60,
             height: 60,
-            borderRadius: 20,
-            backgroundColor: colors.blue,
+            borderRadius: 18,
+            backgroundColor: colors.primary,
             alignItems: 'center',
             justifyContent: 'center',
             opacity: pressed ? 0.85 : 1,
-            shadowColor: colors.blue,
-            shadowOpacity: 0.35,
+            shadowColor: colors.primary,
+            shadowOpacity: 0.3,
             shadowRadius: 12,
             shadowOffset: { width: 0, height: 10 },
             elevation: 6,

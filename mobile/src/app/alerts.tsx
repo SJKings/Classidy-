@@ -46,7 +46,7 @@ export default function Alerts() {
   const content = (
     <ScrollView
       contentContainerStyle={{ padding: layout.tablet ? 28 : 20, gap: 12, maxWidth: 760, width: '100%', alignSelf: 'center' }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={colors.blue} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={colors.accent} />}
     >
       <T w="extrabold" accessibilityRole="header" style={{ fontSize: 26, letterSpacing: -0.5 }}>Alerts</T>
       {permission !== 'granted' && permission !== 'unsupported' && (

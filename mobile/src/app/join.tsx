@@ -87,7 +87,7 @@ export default function Join() {
                 height: 64,
                 borderRadius: 16,
                 borderWidth: 2,
-                borderColor: focus === 'code' || preview ? colors.blue : colors.field,
+                borderColor: focus === 'code' || preview ? colors.accent : colors.field,
                 backgroundColor: '#F8FAFF',
                 textAlign: 'center',
                 fontFamily: fonts.extrabold,
@@ -101,12 +101,12 @@ export default function Join() {
             ) : null}
           </View>
 
-          {looking && <ActivityIndicator color={colors.blue} />}
+          {looking && <ActivityIndicator color={colors.accent} />}
 
           {preview && (
             <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 16, gap: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
                   <T w="extrabold" style={{ color: colors.white }}>{preview.project.name.slice(0, 2).toUpperCase()}</T>
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
