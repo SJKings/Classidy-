@@ -5,7 +5,7 @@ import { CodeForm } from "@/components/CodeForm";
 import { PLAY_URL, SiteFooter, SiteHeader } from "@/components/SiteChrome";
 
 const features = [
-  { n: "01", fg: "#1D4ED8", bg: "#EAF1FF", t: "Start in seconds", d: "Name your project, set the dates it runs, and your timeline is ready to share." },
+  { n: "01", fg: "#5B3FE0", bg: "#F1EDFF", t: "Start in seconds", d: "Name your project, set the dates it runs, and your timeline is ready to share." },
   { n: "02", fg: "#B45309", bg: "#FEF3C7", t: "One shared timeline", d: "Every member adds their own timed activities to the same day view, colour-coded and named." },
   { n: "03", fg: "#B91C1C", bg: "#FDECEC", t: "Alerts when it’s time", d: "Pick a reminder — at start, 5, 15, 30 or 60 minutes before — and everyone in the project is notified." },
   { n: "04", fg: "#15803D", bg: "#E8F7EE", t: "Share by code or QR", d: "A short code like K4P-29X travels anywhere: chat, email, a printed sign at the venue." },
@@ -85,14 +85,14 @@ export default function Home() {
               <h2>Three steps. Under a minute.</h2>
             </div>
             <ol className="grid-cards">
-              <li className="card"><span className="step-num">01</span><h3>Start a project</h3><p>Give it a name and the dates it runs. Classidy creates a short code like <strong style={{ color: "#0F172A", letterSpacing: "0.06em" }}>K4P-29X</strong>.</p></li>
+              <li className="card"><span className="step-num">01</span><h3>Start a project</h3><p>Give it a name and the dates it runs. Classidy creates a short code like <strong style={{ color: "#16181D", letterSpacing: "0.06em" }}>K4P-29X</strong>.</p></li>
               <li className="card"><span className="step-num">02</span><h3>Share the code</h3><p>Send it on any chat app or show the QR. Anyone with the code can open the timeline and add their activities.</p></li>
               <li className="card"><span className="step-num">03</span><h3>Add times, get alerts</h3><p>Everyone adds activities with a start time. When each one is due, every member gets a notification.</p></li>
             </ol>
           </div>
         </section>
 
-        <section id="tablet" className="dark">
+        <section id="tablet" className="showcase">
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow">On tablets</span>
@@ -108,7 +108,7 @@ export default function Home() {
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {faqs.map((q) => (
               <details key={q.q}>
-                <summary>{q.q}<Plus size={20} color="#64748B" aria-hidden="true" /></summary>
+                <summary>{q.q}<Plus size={20} color="#737887" aria-hidden="true" /></summary>
                 <p>{q.a}</p>
               </details>
             ))}
@@ -119,7 +119,7 @@ export default function Home() {
           <div className="cta-box">
             <h2>Your next project starts with a code.</h2>
             <p>Download it, share a code, and you&apos;re planning together.</p>
-            <a href={PLAY_URL} className="btn btn-lg btn-white"><PlayIcon color="#2563EB" size={22} />Get it on Google Play</a>
+            <a href={PLAY_URL} className="btn btn-lg btn-white"><PlayIcon color="#16181D" size={22} />Get it on Google Play</a>
           </div>
         </section>
       </main>

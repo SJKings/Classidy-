@@ -40,7 +40,7 @@ function initials(name: string) {
 
 function Avatar({ member, name, size }: { member?: Member; name: string; size: number }) {
   return (
-    <span className="avatar" title={name} style={{ width: size, height: size, background: member?.color ?? "#64748B", fontSize: size * 0.36 }}>
+    <span className="avatar" title={name} style={{ width: size, height: size, background: member?.color ?? "#737887", fontSize: size * 0.36 }}>
       {initials(name)}
     </span>
   );
@@ -133,6 +133,8 @@ export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: Pr
     if (row) row.push(a); else rows.push([a]);
   }
   const nowIndex = isToday ? dayActs.findIndex((a) => Date.parse(a.startsAt) > now!.getTime()) : -1;
+  /** The activity happening right now gets the highlight blend, as in the app. */
+  const isLive = (a: Activity) => !!nowMs && Date.parse(a.startsAt) <= nowMs && Date.parse(a.endsAt) > nowMs;
   const nowH = now ? now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600 : 0;
 
   // Scroll the red line into view when today's timeline opens (once per day picked).
@@ -159,7 +161,7 @@ export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: Pr
             <div className="spacer" />
             <span className="avatars" aria-label={`${members.length} members`}>
               {members.slice(0, 5).map((m) => <Avatar key={m.id} member={m} name={m.name} size={34} />)}
-              {members.length > 5 && <span className="avatar" style={{ width: 34, height: 34, background: "#E2E8F0", color: "#334155", fontSize: 11 }}>+{members.length - 5}</span>}
+              {members.length > 5 && <span className="avatar" style={{ width: 34, height: 34, background: "#ECEDF2", color: "#3A3F4B", fontSize: 11 }}>+{members.length - 5}</span>}
             </span>
             <button
               className="code-chip"
@@ -170,7 +172,7 @@ export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: Pr
               {displayCode} {copied ? <Check size={14} /> : <Copy size={14} />}
             </button>
           </div>
-          <div className="row" style={{ fontSize: 14, color: "#475569" }}>
+          <div className="row" style={{ fontSize: 14, color: "#5B6170" }}>
             <span>Add your own activities and get reminders in the app.</span>
             <a className="btn btn-outline" href={`classidy://join?code=${project.code}`}>Open in Classidy</a>
             <a className="btn btn-primary" href={`/app/join?code=${project.code}`}>Join on the web</a>
@@ -197,7 +199,7 @@ export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: Pr
                   {i === nowIndex && <div className="now-line" ref={listNowRef}><span style={{ width: 64, textAlign: "right" }}>{TIME_S.format(now!)}</span><i /></div>}
                   <div className="list-row">
                     <span className="list-time">{TIME.format(new Date(a.startsAt))}</span>
-                    <div className="act-card"><Card a={a} member={byId.get(a.authorId)} /></div>
+                    <div className={isLive(a) ? "act-card live" : "act-card"}><Card a={a} member={byId.get(a.authorId)} /></div>
                   </div>
                 </div>
               ))}
@@ -210,7 +212,7 @@ export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: Pr
                 <div className="gantt-hours">
                   {Array.from({ length: endH - startH }, (_, k) => <span key={k} style={{ width: col }}>{String(startH + k).padStart(2, "0")}:00</span>)}
                 </div>
-                {Array.from({ length: endH - startH }, (_, k) => <span key={k} className="gantt-line" style={{ left: k * col }} />)}
+                {Array.from({ length: endH - startH }, (_, k) => <span key={k} className={k % 2 ? "gantt-line odd" : "gantt-line"} style={{ left: k * col, width: col }} />)}
                 {isToday && nowH >= startH && nowH <= endH && (
                   <>
                     <span className="gantt-now" style={{ left: (nowH - startH) * col }} />
@@ -222,7 +224,7 @@ export function ProjectView({ bundle: initialBundle, displayCode }: { bundle: Pr
                     const s = hourOf(a.startsAt);
                     const e = dayKey(new Date(a.endsAt)) === selected ? hourOf(a.endsAt) : endH;
                     return (
-                      <div key={a.id} className="act-card" style={{ left: (s - startH) * col + 3, width: Math.max(80, (e - s) * col - 6), top: 52 + r * 74 }}>
+                      <div key={a.id} className={isLive(a) ? "act-card live" : "act-card"} style={{ left: (s - startH) * col + 3, width: Math.max(80, (e - s) * col - 6), top: 52 + r * 74 }}>
                         <Card a={a} member={byId.get(a.authorId)} />
                       </div>
                     );
