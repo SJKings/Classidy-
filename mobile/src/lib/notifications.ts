@@ -12,7 +12,11 @@ import type { JoinedProject, ProjectBundle } from './types';
  * reminders and schedules the next ones again from the latest timelines.
  */
 
-const CHANNEL = 'reminders';
+// Reminders get their own channel at the highest importance (heads-up popup + sound).
+// Android fixes a channel's settings when it is first made, so this is a new id rather
+// than the original 'reminders' channel, which stays for "someone added an activity" pushes.
+const CHANNEL = 'activity-reminders';
+const PUSH_CHANNEL = 'reminders';
 const CATEGORY = 'reminder';
 const KIND = 'classidy-reminder';
 // iOS keeps at most 64 pending local notifications per app.
@@ -34,10 +38,23 @@ export async function setupNotifications(): Promise<void> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, {
       name: 'Activity reminders',
+      description: 'Rings when an activity is about to start',
+      // eslint-disable-next-line import/namespace -- re-exported enum the import plugin can't see
+      importance: Notifications.AndroidImportance.MAX,
+      sound: 'default',
+      enableVibrate: true,
+      vibrationPattern: [0, 400, 250, 400, 250, 400],
+      // eslint-disable-next-line import/namespace -- re-exported enum the import plugin can't see
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      lightColor: '#7C5CFC',
+    });
+    await Notifications.setNotificationChannelAsync(PUSH_CHANNEL, {
+      name: 'Project updates',
+      description: 'When someone adds an activity to your project',
       // eslint-disable-next-line import/namespace -- re-exported enum the import plugin can't see
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#2563EB',
+      lightColor: '#7C5CFC',
     });
   }
   await Notifications.setNotificationCategoryAsync(CATEGORY, [
@@ -66,6 +83,45 @@ export async function ensurePermission(): Promise<boolean> {
   if (!current.canAskAgain) return false;
   const asked = await Notifications.requestPermissionsAsync();
   return asked.granted;
+}
+
+/**
+ * Android 12+: reminders only fire on time when the app may set exact alarms
+ * ("Alarms & reminders" in the app's settings). Android 14 turns this off for new installs.
+ */
+export async function canRingOnTime(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    return (await Notifications.getExactAlarmPermissionsAsync()).granted;
+  } catch {
+    return true;
+  }
+}
+
+/** Opens the "Alarms & reminders" switch for Classidy; resolves when the person comes back. */
+export async function allowRingOnTime(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    return (await Notifications.requestExactAlarmPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
+}
+
+/** Shows a reminder a few seconds from now, so people can hear what one sounds like. */
+export async function sendTestReminder(): Promise<void> {
+  await setupNotifications();
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'Test reminder',
+      body: 'This is how Classidy reminds you when an activity is about to start.',
+      data: { kind: 'classidy-test' },
+      sound: 'default',
+       
+      priority: Notifications.AndroidNotificationPriority.MAX,
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5, channelId: CHANNEL },
+  });
 }
 
 /**
@@ -152,6 +208,8 @@ export async function syncReminders(joined: JoinedProject[], bundles: Record<str
           data: { kind: KIND, code: b.project.code, activityId: a.id },
           categoryIdentifier: CATEGORY,
           sound: 'default',
+           
+          priority: Notifications.AndroidNotificationPriority.MAX,
         },
       });
     }
@@ -168,7 +226,8 @@ export async function syncReminders(joined: JoinedProject[], bundles: Record<str
   for (const d of due.slice(0, MAX_SCHEDULED)) {
     await Notifications.scheduleNotificationAsync({
       content: d.content,
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: d.at, channelId: CHANNEL },
+      // An alarm-clock alarm: Android never delays it to save battery.
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: d.at, channelId: CHANNEL, delivery: 'alarmClock' },
     });
   }
 }
@@ -183,6 +242,6 @@ export async function snooze(content: Notifications.NotificationContent): Promis
       categoryIdentifier: CATEGORY,
       sound: 'default',
     },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: Date.now() + 5 * 60_000, channelId: CHANNEL },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: Date.now() + 5 * 60_000, channelId: CHANNEL, delivery: 'alarmClock' },
   });
 }

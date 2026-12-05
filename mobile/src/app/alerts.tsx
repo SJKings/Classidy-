@@ -8,7 +8,7 @@ import { Button, Icon, T } from '@/components/ui';
 import { useClassidy } from '@/lib/classidy';
 import { useLayout, useNow } from '@/lib/hooks';
 import { showDialog } from '@/lib/dialog';
-import { ensurePermission, webPermission } from '@/lib/notifications';
+import { allowRingOnTime, canRingOnTime, ensurePermission, sendTestReminder, webPermission } from '@/lib/notifications';
 import { colors } from '@/lib/theme';
 import { hhmm, longDate, relativeStart } from '@/lib/time';
 
@@ -18,6 +18,8 @@ export default function Alerts() {
   const now = useNow();
   const layout = useLayout();
   const [permission, setPermission] = useState<'granted' | 'denied' | 'undetermined' | 'unsupported'>('undetermined');
+  const [onTime, setOnTime] = useState(true);
+  const [testSent, setTestSent] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -26,6 +28,7 @@ export default function Alerts() {
         return setPermission(w === 'default' ? 'undetermined' : w);
       }
       Notifications.getPermissionsAsync().then((p) => setPermission(p.granted ? 'granted' : p.canAskAgain ? 'undetermined' : 'denied'));
+      canRingOnTime().then(setOnTime);
     }, []),
   );
 
@@ -72,6 +75,35 @@ export default function Alerts() {
             }}
           />
         </View>
+      )}
+      {Platform.OS !== 'web' && permission === 'granted' && !onTime && (
+        <View style={{ backgroundColor: colors.redSoft, borderRadius: 16, padding: 16, gap: 10 }}>
+          <T w="bold" style={{ fontSize: 15 }}>Reminders may arrive late</T>
+          <T style={{ color: colors.text2 }}>
+            Turn on “Alarms & reminders” for Classidy so reminders ring exactly when an activity is about to start.
+          </T>
+          <Button
+            title="Allow alarms & reminders"
+            onPress={async () => {
+              const ok = await allowRingOnTime();
+              setOnTime(ok);
+              if (ok) void refreshAll(); // re-set every reminder as an exact alarm
+            }}
+          />
+        </View>
+      )}
+      {Platform.OS !== 'web' && permission === 'granted' && (
+        <Button
+          title={testSent ? 'Test reminder coming in 5 seconds' : 'Send a test reminder'}
+          icon="bell"
+          variant="outline"
+          disabled={testSent}
+          onPress={async () => {
+            setTestSent(true);
+            await sendTestReminder().catch((e: Error) => showDialog('Could not send it', e.message));
+            setTimeout(() => setTestSent(false), 6000);
+          }}
+        />
       )}
       {items.length === 0 ? (
         <View style={{ alignItems: 'center', padding: 32, gap: 8 }}>

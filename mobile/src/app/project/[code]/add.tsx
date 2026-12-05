@@ -7,7 +7,8 @@ import { Button, Field, Icon, IconButton, Label, T } from '@/components/ui';
 import { normaliseCode } from '@/lib/api';
 import { useClassidy } from '@/lib/classidy';
 import { useLayout } from '@/lib/hooks';
-import { ensurePermission } from '@/lib/notifications';
+import { allowRingOnTime, canRingOnTime, ensurePermission } from '@/lib/notifications';
+import { showDialog } from '@/lib/dialog';
 import { ACTIVITY_COLORS, colors, REMINDERS } from '@/lib/theme';
 import { dayKey, parseDay, toIso } from '@/lib/time';
 
@@ -50,7 +51,15 @@ export default function AddActivity() {
     setBusy(true);
     setError('');
     try {
-      if (remind !== null) await ensurePermission().catch(() => false);
+      if (remind !== null && (await ensurePermission().catch(() => false)) && !(await canRingOnTime())) {
+        // Android 14+: without "Alarms & reminders" the reminder can arrive minutes late.
+        await new Promise<void>((done) =>
+          showDialog('Let reminders ring on time?', 'Turn on “Alarms & reminders” for Classidy so this reminder goes off exactly when it should.', [
+            { text: 'Not now', style: 'cancel', onPress: () => done() },
+            { text: 'Allow', onPress: () => void allowRingOnTime().finally(done) },
+          ]),
+        );
+      }
       await addActivity(code, {
         title: title.trim(),
         startsAt,
